@@ -8,14 +8,14 @@ SAP,sap,https://jobs.sap.com,big_tech,DE|FR,unknown,,,,claude-batch-1,SAP Succes
 Booking.com,booking,https://careers.booking.com,big_tech,NL,unknown,,,,claude-batch-1,ATS not identified yet; countries guessed
 ASML,asml,https://www.asml.com/careers,other,NL,unknown,,,,claude-batch-1,ATS not identified yet; countries guessed
 Revolut,revolut,https://www.revolut.com/careers,fintech,GB|ES,unknown,,,,claude-batch-1,Own careers site; countries guessed
-Zalando,zalando,https://jobs.zalando.com,scale_up,DE,unknown,,,,claude-batch-1,ATS not identified yet; countries guessed
-Bloomberg,bloomberg,https://www.bloomberg.com/careers,us_eu_office,GB,unknown,,,,claude-batch-1,ATS not identified yet; countries guessed
+Zalando,zalando,https://jobs.zalando.com,big_tech,DE,unknown,,,,claude-batch-1,ATS not identified yet; countries guessed
+Bloomberg,bloomberg,https://www.bloomberg.com/careers,fintech,GB,unknown,,,,claude-batch-1,ATS not identified yet; countries guessed
 Factorial,factorial,https://factorialhr.com/careers,scale_up,ES,unknown,,,,claude-batch-1,ATS not identified yet; countries guessed
 Cabify,cabify,https://cabify.com/careers,scale_up,ES,unknown,,,,claude-batch-1,ATS not identified yet; countries guessed
 bunq,bunq,https://www.bunq.com/careers,fintech,NL,unknown,,,,claude-batch-1,ATS not identified yet; countries guessed
 Picnic,picnic,https://picnic.app/careers,scale_up,NL|DE,unknown,,,,claude-batch-1,ATS not identified yet; countries guessed
 Adyen,adyen,https://careers.adyen.com,fintech,GB|ES|DE|FR|NL,greenhouse,adyen,2026-12-13T22:34:09.906Z,239,claude-batch-1,
-Stripe,stripe,https://stripe.com/jobs,us_eu_office,GB|ES|DE|FR|NL,greenhouse,stripe,2026-12-13T22:34:10.616Z,730,claude-batch-1,
+Stripe,stripe,https://stripe.com/jobs,fintech,GB|ES|DE|FR|NL,greenhouse,stripe,2026-12-13T22:34:10.616Z,730,claude-batch-1,
 Monzo,monzo,https://monzo.com/careers,fintech,GB|ES,greenhouse,monzo,2026-12-13T22:34:11.598Z,65,claude-batch-1,
 GoCardless,gocardless,https://gocardless.com/careers,fintech,GB,greenhouse,gocardless,2026-12-13T22:34:12.604Z,28,claude-batch-1,
 Wise,wise,https://wise.jobs,fintech,GB,smartrecruiters,Wise,2026-12-13T22:36:49.373Z,375,claude-batch-1,
@@ -47,7 +47,7 @@ Spotify,spotify,https://www.lifeatspotify.com,scale_up,GB,unknown,,,,claude-batc
 Palantir,palantir,https://www.palantir.com/careers,us_eu_office,GB|ES|DE|FR,lever,palantir,2026-12-13T22:34:38.324Z,309,claude-batch-1,
 Mistral AI,mistral-ai,https://mistral.ai/careers,ai_startup,FR|GB,unknown,,,,claude-batch-1,ATS not identified yet (not on Lever any more); countries guessed
 Qonto,qonto,https://qonto.com/en/careers,fintech,GB|ES|DE|FR,ashby,qonto,2026-12-13T22:34:38.474Z,60,claude-batch-1,
-Alan,alan,https://alan.com/careers,scale_up,ES|FR,ashby,alan,2026-12-13T22:34:39.523Z,135,claude-batch-1,
+Alan,alan,https://alan.com/careers,fintech,ES|FR,ashby,alan,2026-12-13T22:34:39.523Z,135,claude-batch-1,
 Back Market,back-market,https://www.backmarket.com/careers,scale_up,GB|ES|FR,ashby,backmarket,2026-12-13T22:34:40.471Z,27,claude-batch-1,
 OpenAI,openai,https://openai.com/careers,ai_startup,GB|ES|DE|FR|NL,ashby,openai,2026-12-13T22:34:41.688Z,904,claude-batch-1,
 ElevenLabs,elevenlabs,https://elevenlabs.io/careers,ai_startup,GB|ES|DE|FR|NL,ashby,elevenlabs,2026-12-13T22:34:42.379Z,83,claude-batch-1,
@@ -58,4 +58,4 @@ Pigment,pigment,https://www.pigment.com/careers,scale_up,GB|ES|DE|FR|NL,lever,pi
 PolyAI,polyai,https://poly.ai/careers,ai_startup,GB,greenhouse,polyai,2026-12-13T22:34:48.021Z,11,claude-batch-1,
 Hugging Face,hugging-face,https://huggingface.co/jobs,ai_startup,FR,workable,huggingface,2026-12-13T22:34:49.094Z,7,claude-batch-1,
 Ubisoft,ubisoft,https://www.ubisoft.com/en-us/company/careers,other,GB|ES|DE|FR,smartrecruiters,Ubisoft2,2026-12-13T22:34:54.960Z,242,claude-batch-1,
-Visa,visa,https://corporate.visa.com/en/jobs,us_eu_office,GB,unknown,,,,claude-batch-1,SmartRecruiters board empty; ATS not identified yet; countries guessed
+Visa,visa,https://corporate.visa.com/en/jobs,fintech,GB,unknown,,,,claude-batch-1,SmartRecruiters board empty; ATS not identified yet; countries guessed

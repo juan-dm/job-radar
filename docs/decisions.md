@@ -75,3 +75,15 @@ One entry per significant decision: what was decided, the options considered, an
 - **Decision:** `node:test` + `node:assert`, run through `tsx` (`npm test` = `tsx --test tests/*.test.ts`).
 - **Options considered:** Vitest; Jest; Node's built-in runner.
 - **Why:** No new framework to learn or install; `tsx` is already here for scripts. Vitest is the upgrade path if we need watch mode or mocking later.
+
+### 2026-12-13: One category per company, first matching rule wins
+- **Decision:** Check the rules in this order and take the first that fits:
+  1. **ai_startup:** founded 2015 or later, and the main product is an AI model or built around one.
+  2. **fintech:** the main product is a financial service: payments, banking, investing, insurance or financial data.
+  3. **big_tech:** listed, 10,000+ employees, and the main product is software, internet services or consumer hardware.
+  4. **us_eu_office:** headquartered in the US, and none of the above.
+  5. **scale_up:** founded 2005 or later, 100+ employees, headquartered outside the US.
+  6. **other:** everything else with tech roles, e.g. hardware, games or industrial companies.
+- **Options considered:** Free judgement per company; several categories per company; one category from ordered rules.
+- **Why:** Ordered rules give the same answer whoever adds the row, and one category keeps the site's filters simple. The order puts what a student filters on first (AI, fintech) before where the company is from. Employee counts and headquarters come from the company's own site or Wikipedia when the row is added.
+- **Applied to batch 1:** Stripe, Visa and Bloomberg moved from us_eu_office to fintech, Alan (health insurance) from scale_up to fintech, and Zalando (listed, about 15,000 employees) from scale_up to big_tech.
