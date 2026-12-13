@@ -59,3 +59,19 @@ One entry per significant decision: what was decided, the options considered, an
 - **Decision:** Keep them, with the real system (if known) in `notes`. The check script counts and lists them.
 - **Options considered:** Drop them; keep them.
 - **Why:** Big tech (Google, Amazon, Meta) runs its own careers sites, and those are some of the most-searched internships. Keeping them shows how much of the list each new adapter would unlock: 20 of the first 60 companies are unknown.
+
+### 2026-12-13: `countries` comes from the live job feed
+- **Decision:** For each verified board, `scripts/check-boards.ts` sets `countries` to our countries (GB/ES/DE/FR/NL) found among the open jobs' locations. If they can't come from a feed (no supported system, 0 jobs, board not found, or no jobs in our countries right now), the old value stays and `notes` gets "countries guessed".
+- **Options considered:** Fill countries by hand from company websites; read them from the feeds.
+- **Why:** A feed is evidence, while a hand-filled value is a guess that goes stale. It changes what the column means: "countries with open jobs (any role, sales included) at the last check", not "countries with a tech office". That's what the site needs, since it lists jobs.
+- **How each system gives locations:**
+  - Lever, Ashby and Workable have a structured country field (a code or an English name).
+  - SmartRecruiters has one too, but returns jobs in pages of 100, so we ask its `country` filter once per country (5 requests) instead of reading every page.
+  - Greenhouse has free text only. `lib/countries.ts` matches whole words: country names, local names and tech-hub cities, after lowercasing and stripping accents. Words that cause false matches (`DE` = Delaware, "New South Wales", Cambridge MA) are left out, and vague texts like "EMEA" give no country. A text is split into parts (`;`, `|`, `•`, `/`, "or"), and parts in the US or Canada (`Paris, TX`, `London, Ontario`) are ignored. The cases live in `tests/countries.test.ts` (`npm test`).
+- **Politeness:** boards verified in the last 24 h are skipped. Workable gets at least 5 s between calls, since it answered 429 at 1 s.
+- **Known gaps:** the first fill (13 Dec) ran before the US/Canada guard existed, so those values get corrected on the next run after 24 h. The column comment in the first migration still says "countries with a tech office"; it gets updated with step 2c's migration.
+
+### 2026-12-13: Node's built-in test runner, no test framework
+- **Decision:** `node:test` + `node:assert`, run through `tsx` (`npm test` = `tsx --test tests/*.test.ts`).
+- **Options considered:** Vitest; Jest; Node's built-in runner.
+- **Why:** No new framework to learn or install; `tsx` is already here for scripts. Vitest is the upgrade path if we need watch mode or mocking later.

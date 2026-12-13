@@ -4,26 +4,45 @@
  *
  * Run: npx tsx scripts/check-boards.ts
  *
- * For each company on a supported job-board system (ats), it asks that
- * system's public API for the board's open jobs once, then sets:
+ * For each company on a supported job-board system (ats), it reads the
+ * board's open jobs from that system's public API, then sets:
  * - board_job_count: open jobs found (blank if the board doesn't exist)
  * - board_verified_at: time of the check, only when the board had jobs
+ * - countries: our countries (GB/ES/DE/FR/NL) among the jobs' locations
  *
- * A board with 0 jobs is never marked verified: SmartRecruiters answers
- * "200 OK, 0 jobs" even for companies that don't exist, so 0 can't tell
- * a real board from a wrong ID. Those rows are listed for a manual check.
+ * A board with 0 jobs is never marked verified: some systems answer
+ * "200 OK, 0 jobs" for missing or abandoned boards, so 0 can't tell a
+ * real board from a wrong ID. Those rows are listed for a manual check.
+ *
+ * When countries can't come from a feed (ats=unknown, 0 jobs, board not
+ * found, or no jobs in our countries right now), the current value stays
+ * and notes gets "countries guessed".
+ *
+ * Boards verified in the last 24 h are skipped.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parse } from "csv-parse/sync";
 import { stringify } from "csv-stringify/sync";
+import {
+  COUNTRIES,
+  countriesInText,
+  countryFromCode,
+  orderCountries,
+  type Country,
+} from "../lib/countries";
 
 const CSV_PATH = "data/companies.csv";
 // Tells board owners who is calling and where to find out more.
 const USER_AGENT = "JobRadarBot/0.1 (+https://github.com/juan-dm/job-radar)";
-// Pause after each board so we never send bursts of requests.
+// Smallest gap between any two requests.
 const DELAY_MS = 1000;
+// Bigger gaps for systems that need them: Workable answered
+// 429 Too Many Requests when called about once a second.
+const MIN_GAP_MS: Record<string, number> = { workable: 5000 };
 const TIMEOUT_MS = 15_000;
+const RECHECK_AFTER_MS = 24 * 60 * 60 * 1000;
+const GUESSED = "countries guessed";
 
 // Same names as the columns of the companies table, so the step 2c load
 // script can copy rows across. countries is stored as "GB|DE" here;
@@ -43,24 +62,97 @@ const COLUMNS = [
 ] as const;
 type Row = Record<(typeof COLUMNS)[number], string>;
 
+// ---------- Polite requests ----------
+
+let lastRequestAt = 0;
+const lastRequestBySystem = new Map<string, number>();
+
+/** fetch, but first waits so requests stay DELAY_MS apart, and MIN_GAP_MS apart per system. */
+async function politeFetch(system: string, url: string): Promise<Response> {
+  const readyAt = Math.max(
+    lastRequestAt + DELAY_MS,
+    (lastRequestBySystem.get(system) ?? 0) + (MIN_GAP_MS[system] ?? DELAY_MS),
+  );
+  const wait = readyAt - Date.now();
+  if (wait > 0) await sleep(wait);
+  lastRequestAt = Date.now();
+  lastRequestBySystem.set(system, lastRequestAt);
+  return fetch(url, {
+    headers: { "User-Agent": USER_AGENT },
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+}
+
+// ---------- Reading each system's answer ----------
+
+// Throws if the API answered with something other than a list,
+// so a changed API shows up as an error instead of wrong data.
+function listOf<T>(list: unknown): T[] {
+  if (!Array.isArray(list)) throw new Error("unexpected response shape");
+  return list as T[];
+}
+
+function totalFound(body: unknown): number {
+  const total = (body as { totalFound?: unknown }).totalFound;
+  if (typeof total !== "number") throw new Error("unexpected response shape");
+  return total;
+}
+
+// Location texts that named none of our countries, with how often each
+// appeared. Printed at the end, to spot cities missing from lib/countries.ts.
+const unmatchedTexts = new Map<string, number>();
+
+/** countriesInText, but also remembers texts that matched nothing. */
+function countriesInFreeText(text: string): Country[] {
+  const found = countriesInText(text);
+  if (found.length === 0 && text.trim() !== "") {
+    unmatchedTexts.set(text, (unmatchedTexts.get(text) ?? 0) + 1);
+  }
+  return found;
+}
+
+// The parts of each system's job data that we read.
+type GreenhouseJob = {
+  location?: { name?: string };
+  metadata?: { name?: string; value?: unknown }[] | null;
+};
+type LeverPosting = { country?: string; categories?: { location?: string; allLocations?: string[] } };
+type AshbyPlace = { location?: string; address?: { postalAddress?: { addressCountry?: string } } };
+type AshbyJob = AshbyPlace & { secondaryLocations?: AshbyPlace[] };
+type WorkableJob = { country?: string; locations?: { countryCode?: string }[] };
+
 type Board = {
   // Public URLs that list a board's jobs, tried in order until one isn't a 404.
   urls: (id: string) => string[];
   // Reads the number of open jobs out of the JSON answer.
   countJobs: (body: unknown) => number;
+  // Our countries among the jobs' locations, from the same JSON answer.
+  // (SmartRecruiters makes extra requests instead; see below.)
+  findCountries: (body: unknown, id: string) => Promise<Country[]>;
 };
-
-// Throws if the API answered with something other than a list,
-// so a changed API shows up as an error instead of a wrong count.
-function lengthOf(list: unknown): number {
-  if (!Array.isArray(list)) throw new Error("unexpected response shape");
-  return list.length;
-}
 
 const BOARDS: Record<string, Board> = {
   greenhouse: {
     urls: (id) => [`https://boards-api.greenhouse.io/v1/boards/${id}/jobs`],
-    countJobs: (body) => lengthOf((body as { jobs?: unknown }).jobs),
+    countJobs: (body) => listOf((body as { jobs?: unknown }).jobs).length,
+    // Free text only, e.g. "Cardiff, London or Remote (UK)". Some
+    // companies put the work style there ("Hybrid") and the place in a
+    // custom field (Cloudflare: "Job Posting Location"), so we also read
+    // any custom field with "location" in its name.
+    findCountries: async (body) => {
+      const found: Country[] = [];
+      for (const job of listOf<GreenhouseJob>((body as { jobs?: unknown }).jobs)) {
+        found.push(...countriesInFreeText(job.location?.name ?? ""));
+        for (const field of job.metadata ?? []) {
+          if (!field.name?.toLowerCase().includes("location")) continue;
+          const values = Array.isArray(field.value) ? field.value : [field.value];
+          for (const value of values) {
+            if (typeof value === "string") found.push(...countriesInFreeText(value));
+          }
+        }
+      }
+      return orderCountries(found);
+    },
   },
   lever: {
     // Lever hosts some companies on a separate EU instance.
@@ -68,23 +160,72 @@ const BOARDS: Record<string, Board> = {
       `https://api.lever.co/v0/postings/${id}?mode=json`,
       `https://api.eu.lever.co/v0/postings/${id}?mode=json`,
     ],
-    countJobs: (body) => lengthOf(body),
+    countJobs: (body) => listOf(body).length,
+    // country is a code for the main location only; allLocations (text)
+    // lists every location, so we read both.
+    findCountries: async (body) => {
+      const found: Country[] = [];
+      for (const posting of listOf<LeverPosting>(body)) {
+        const main = countryFromCode(posting.country);
+        if (main) found.push(main);
+        const all = posting.categories?.allLocations ?? [];
+        const texts = all.length > 0 ? all : [posting.categories?.location ?? ""];
+        for (const text of texts) found.push(...countriesInFreeText(text));
+      }
+      return orderCountries(found);
+    },
   },
   ashby: {
     urls: (id) => [`https://api.ashbyhq.com/posting-api/job-board/${id}`],
-    countJobs: (body) => lengthOf((body as { jobs?: unknown }).jobs),
+    countJobs: (body) => listOf((body as { jobs?: unknown }).jobs).length,
+    // Each place (main + secondaryLocations) has a country name such as
+    // "United Kingdom"; its free-text name is the fallback.
+    findCountries: async (body) => {
+      const found: Country[] = [];
+      for (const job of listOf<AshbyJob>((body as { jobs?: unknown }).jobs)) {
+        for (const place of [job, ...(job.secondaryLocations ?? [])]) {
+          const countryName = place.address?.postalAddress?.addressCountry;
+          found.push(...(countryName ? countriesInText(countryName) : countriesInFreeText(place.location ?? "")));
+        }
+      }
+      return orderCountries(found);
+    },
   },
   workable: {
     urls: (id) => [`https://apply.workable.com/api/v1/widget/accounts/${id}`],
-    countJobs: (body) => lengthOf((body as { jobs?: unknown }).jobs),
+    countJobs: (body) => listOf((body as { jobs?: unknown }).jobs).length,
+    // locations[].countryCode is a 2-letter code; the job's country name
+    // is the fallback.
+    findCountries: async (body) => {
+      const found: Country[] = [];
+      for (const job of listOf<WorkableJob>((body as { jobs?: unknown }).jobs)) {
+        const locations = job.locations ?? [];
+        for (const location of locations) {
+          const country = countryFromCode(location.countryCode);
+          if (country) found.push(country);
+        }
+        if (locations.length === 0) found.push(...countriesInText(job.country ?? ""));
+      }
+      return orderCountries(found);
+    },
   },
   smartrecruiters: {
     // limit=1: we only need the total, not the postings themselves.
     urls: (id) => [`https://api.smartrecruiters.com/v1/companies/${id}/postings?limit=1`],
-    countJobs: (body) => {
-      const total = (body as { totalFound?: unknown }).totalFound;
-      if (typeof total !== "number") throw new Error("unexpected response shape");
-      return total;
+    countJobs: totalFound,
+    // Jobs come in pages of 100, so instead of reading every page we ask
+    // for each of our countries with the country filter: 5 requests.
+    findCountries: async (_body, id) => {
+      const found: Country[] = [];
+      for (const country of COUNTRIES) {
+        const res = await politeFetch(
+          "smartrecruiters",
+          `https://api.smartrecruiters.com/v1/companies/${id}/postings?limit=1&country=${country.toLowerCase()}`,
+        );
+        if (!res.ok) throw new Error(`HTTP ${res.status} on the ${country} filter`);
+        if (totalFound(await res.json()) > 0) found.push(country);
+      }
+      return found;
     },
   },
 };
@@ -93,31 +234,50 @@ const BOARDS: Record<string, Board> = {
 // (build plan, check 2). Skipped until then.
 const NOT_CHECKABLE_YET = new Set(["personio", "recruitee", "teamtailor"]);
 
+// ---------- Checking one board ----------
+
 type Result =
-  | { status: "ok"; jobCount: number }
+  | { status: "ok"; jobCount: number; countries: Country[] }
   | { status: "zero_jobs"; jobCount: number }
   | { status: "not_found" }
   | { status: "error"; message: string };
 
-async function checkBoard(board: Board, id: string): Promise<Result> {
+async function checkBoard(system: string, board: Board, id: string): Promise<Result> {
   try {
-    const urls = board.urls(encodeURIComponent(id));
-    for (const [i, url] of urls.entries()) {
-      if (i > 0) await sleep(DELAY_MS); // e.g. before Lever's EU fallback
-      const res = await fetch(url, {
-        headers: { "User-Agent": USER_AGENT },
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      });
+    const safeId = encodeURIComponent(id);
+    for (const url of board.urls(safeId)) {
+      const res = await politeFetch(system, url);
       if (res.status === 404) continue;
       if (!res.ok) return { status: "error", message: `HTTP ${res.status}` };
-      const jobCount = board.countJobs(await res.json());
-      return { status: jobCount > 0 ? "ok" : "zero_jobs", jobCount };
+      const body: unknown = await res.json();
+      const jobCount = board.countJobs(body);
+      if (jobCount === 0) return { status: "zero_jobs", jobCount };
+      return { status: "ok", jobCount, countries: await board.findCountries(body, safeId) };
     }
     return { status: "not_found" };
   } catch (err) {
     return { status: "error", message: err instanceof Error ? err.message : String(err) };
   }
 }
+
+// ---------- The "countries guessed" marker in notes ----------
+
+function noteParts(row: Row): string[] {
+  return row.notes.split(";").map((part) => part.trim()).filter((part) => part !== "");
+}
+
+function isGuessed(row: Row): boolean {
+  return noteParts(row).includes(GUESSED);
+}
+
+/** Adds or removes the marker, keeping the rest of the notes as they are. */
+function markGuessed(row: Row, guessed: boolean) {
+  const parts = noteParts(row).filter((part) => part !== GUESSED);
+  if (guessed) parts.push(GUESSED);
+  row.notes = parts.join("; ");
+}
+
+// ---------- Main ----------
 
 async function main() {
   const rows: Row[] = parse(readFileSync(CSV_PATH, "utf8"), {
@@ -135,16 +295,21 @@ async function main() {
 
   const counts: Record<Result["status"], number> = { ok: 0, zero_jobs: 0, not_found: 0, error: 0 };
   const problems: string[] = [];
+  const countryChanges: string[] = [];
+  const noLocalJobs: Row[] = [];
   const unknownAts: Row[] = [];
   const notCheckable: Row[] = [];
+  let skippedRecent = 0;
   const started = Date.now();
 
   for (const row of rows) {
     if (row.ats === "unknown") {
+      markGuessed(row, true);
       unknownAts.push(row);
       continue;
     }
     if (NOT_CHECKABLE_YET.has(row.ats)) {
+      markGuessed(row, true);
       notCheckable.push(row);
       continue;
     }
@@ -154,49 +319,84 @@ async function main() {
       problems.push(`${row.name}: invalid ats "${row.ats}" or missing ats_board_id`);
       continue;
     }
+    const checkedAgo = Date.now() - Date.parse(row.board_verified_at);
+    if (row.board_verified_at !== "" && checkedAgo < RECHECK_AFTER_MS) {
+      skippedRecent++;
+      continue;
+    }
 
-    const result = await checkBoard(board, row.ats_board_id);
+    const result = await checkBoard(row.ats, board, row.ats_board_id);
     counts[result.status]++;
     const where = `${row.ats}/${row.ats_board_id}`;
 
     if (result.status === "ok") {
       row.board_job_count = String(result.jobCount);
       row.board_verified_at = new Date().toISOString();
+      if (result.countries.length > 0) {
+        const countries = result.countries.join("|");
+        if (countries !== row.countries) countryChanges.push(`${row.name}: ${row.countries} → ${countries}`);
+        row.countries = countries;
+        markGuessed(row, false);
+      } else {
+        // The table needs at least one country, so keep the old value.
+        markGuessed(row, true);
+        noLocalJobs.push(row);
+      }
     } else if (result.status === "zero_jobs") {
       row.board_job_count = "0";
       row.board_verified_at = "";
+      markGuessed(row, true);
       problems.push(`${row.name}: 0 jobs on ${where}. Real board with no openings, or wrong ID? Check by hand.`);
     } else if (result.status === "not_found") {
       row.board_job_count = "";
       row.board_verified_at = "";
+      markGuessed(row, true);
       problems.push(`${row.name}: ${where} not found (404). Wrong ID or wrong system.`);
     } else {
-      // Network trouble or a server error says nothing about the ID,
+      // Network trouble or a server error says nothing about the board,
       // so keep whatever the last successful check recorded.
       problems.push(`${row.name}: ${where} failed (${result.message}). Row left unchanged; rerun later.`);
     }
 
-    const jobs = "jobCount" in result ? ` ${result.jobCount} jobs` : "";
-    console.log(`${result.status.padEnd(9)} ${row.name} (${where})${jobs}`);
+    const details = result.status === "ok" ? ` ${result.jobCount} jobs, ${result.countries.join("|") || "none of our countries"}` : "";
+    console.log(`${result.status.padEnd(9)} ${row.name} (${where})${details}`);
     save();
-    await sleep(DELAY_MS);
   }
 
   save();
 
+  const checked = counts.ok + counts.zero_jobs + counts.not_found + counts.error;
   const seconds = Math.round((Date.now() - started) / 1000);
-  console.log(`\nChecked ${rows.length - unknownAts.length - notCheckable.length} boards in ${seconds} s`);
+  console.log(`\nChecked ${checked} boards in ${seconds} s (skipped ${skippedRecent} verified in the last 24 h)`);
   console.log(`  ok         ${counts.ok}`);
   console.log(`  zero_jobs  ${counts.zero_jobs}  (not marked verified)`);
   console.log(`  not_found  ${counts.not_found}`);
   console.log(`  error      ${counts.error}`);
 
+  if (countryChanges.length > 0) {
+    console.log(`\nCountries changed (${countryChanges.length}):`);
+    for (const change of countryChanges) console.log(`  - ${change}`);
+  }
+
+  if (noLocalJobs.length > 0) {
+    console.log(`\nNo open jobs in our countries right now, countries kept (${noLocalJobs.length}):`);
+    for (const row of noLocalJobs) console.log(`  - ${row.name}`);
+  }
+
   console.log(`\nUnsupported job-board system (ats=unknown): ${unknownAts.length} of ${rows.length} companies`);
-  for (const row of unknownAts) console.log(`  - ${row.name}${row.notes ? `: ${row.notes}` : ""}`);
+  for (const row of unknownAts) console.log(`  - ${row.name} (${row.category})`);
 
   if (notCheckable.length > 0) {
     console.log(`\nSkipped, feed not confirmed yet (Personio/Recruitee/Teamtailor): ${notCheckable.length}`);
     for (const row of notCheckable) console.log(`  - ${row.name} (${row.ats})`);
+  }
+
+  console.log(`\nCountries still guessed: ${rows.filter(isGuessed).length} of ${rows.length} companies`);
+
+  if (unmatchedTexts.size > 0) {
+    const top = [...unmatchedTexts].sort((a, b) => b[1] - a[1]).slice(0, 20);
+    console.log(`\nLocation texts with none of our countries (top ${top.length} of ${unmatchedTexts.size}):`);
+    for (const [text, count] of top) console.log(`  ${String(count).padStart(4)}× ${text}`);
   }
 
   if (problems.length > 0) {

@@ -28,3 +28,21 @@ One entry per real failure: what happened, the cause, the fix, and what changed 
 - **Cause:** The `Result` type had `status: "ok" | "zero_jobs"` in one entry, so TypeScript couldn't rule that entry out in the final `else` branch. `next build` type-checks every `.ts` file in the repo, including `scripts/`.
 - **Fix:** Separate entries for `ok` and `zero_jobs`.
 - **Prevention:** Run `npx tsc --noEmit` (or `npm run build`) before committing any new script.
+
+### 2026-12-13: A "verified" board belonged to a different company
+- **What happened:** `greenhouse/wise` passed the check (200, 18 jobs), but every job was in a US city. Its `company_name` is "Wise Worksite Field Sales", not Wise the fintech.
+- **Cause:** The check proved that a board exists and has jobs, not whose board it is. Short, common IDs like `wise` are likely to clash.
+- **Fix:** Moved Wise to `smartrecruiters/Wise` (375 jobs, company name "Wise").
+- **Prevention:** The new countries step caught it, because no job was in our countries. Next: compare the company name where the API returns one (Greenhouse `company_name`, SmartRecruiters `company.name`, Workable `name`).
+
+### 2026-12-13: Cloudflare showed no jobs in our countries
+- **What happened:** All 553 Cloudflare jobs had a `location.name` of "Hybrid", "In-Office" or "Distributed".
+- **Cause:** Cloudflare uses Greenhouse's location field for the work style and puts the place in a custom field, `metadata` → "Job Posting Location".
+- **Fix:** For Greenhouse, also read any custom field whose name contains "location".
+- **Prevention:** The check prints the 20 most common location texts that matched no country. Read that list after every run.
+
+### 2026-12-13: `tsx --test` found no tests
+- **What happened:** `npx tsx --test` and `npx tsx --test tests/` ran 0 tests.
+- **Cause:** Node 20's test runner only looks for `.js` files by default, and Node 20 can't expand globs itself.
+- **Fix:** `npm test` passes `tests/*.test.ts`. On Mac and Linux the shell expands it; on Windows, Node 22+ expands it.
+- **Prevention:** Upgrade Node to 22 or later (Vercel already defaults to newer). Then globs work everywhere.
