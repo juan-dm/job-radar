@@ -44,3 +44,18 @@ One entry per significant decision: what was decided, the options considered, an
 - **Decision:** CHECK constraints on `category`, `countries` and `ats`; a unique `(ats, ats_board_id)` pair; Row Level Security with a read-only policy for the public key.
 - **Options considered:** Free-text columns validated only in app code; Postgres enum types; CHECK constraints.
 - **Why:** The database rejects typos like `greenhous` no matter which script writes the row. CHECK lists are easier to change later than enum types. RLS means the publishable key, which is visible in the browser, can read companies but never change them.
+
+### 2026-12-13: Company list lives in a CSV in git, checked against live feeds
+- **Decision:** `data/companies.csv` is the source of truth. `scripts/check-boards.ts` calls each board's public feed once and writes `board_job_count` and `board_verified_at` back into the CSV. A load script (step 2c) copies the CSV into Supabase.
+- **Options considered:** Edit rows in the Supabase Table Editor; keep the list in a spreadsheet; CSV in git.
+- **Why:** Git shows who added or changed a company and when. The CSV can be reviewed in a pull request, and the table can be rebuilt from it at any time.
+
+### 2026-12-13: A board with 0 jobs is never marked verified
+- **Decision:** `board_verified_at` is set only when the feed answers 200 *and* lists at least one job. A 0-job board keeps `board_job_count = 0` and appears in the check's "to fix" list.
+- **Options considered:** Trust any 200 response; treat 0 jobs as verified.
+- **Why:** SmartRecruiters answers 200 with 0 jobs even for companies that don't exist. The first run showed Greenhouse and Lever do the same for abandoned boards: Spotify's Lever board and Trade Republic's old Greenhouse ID both exist but are empty. A 200 alone doesn't prove the ID is right.
+
+### 2026-12-13: Companies on unsupported systems stay in the list as `ats = unknown`
+- **Decision:** Keep them, with the real system (if known) in `notes`. The check script counts and lists them.
+- **Options considered:** Drop them; keep them.
+- **Why:** Big tech (Google, Amazon, Meta) runs its own careers sites, and those are some of the most-searched internships. Keeping them shows how much of the list each new adapter would unlock: 20 of the first 60 companies are unknown.

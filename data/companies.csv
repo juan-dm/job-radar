@@ -1,0 +1,61 @@
+name,slug,website,category,countries,ats,ats_board_id,board_verified_at,board_job_count,source,notes
+Google,google,https://careers.google.com,big_tech,GB|DE|FR,unknown,,,,claude-batch-1,Own careers site
+Amazon,amazon,https://amazon.jobs,big_tech,GB|DE|ES,unknown,,,,claude-batch-1,Own careers site
+Microsoft,microsoft,https://careers.microsoft.com,big_tech,GB,unknown,,,,claude-batch-1,Own careers site
+Meta,meta,https://www.metacareers.com,big_tech,GB|FR,unknown,,,,claude-batch-1,Own careers site
+Apple,apple,https://jobs.apple.com,big_tech,GB|DE,unknown,,,,claude-batch-1,Own careers site
+SAP,sap,https://jobs.sap.com,big_tech,DE|FR,unknown,,,,claude-batch-1,SAP SuccessFactors
+Booking.com,booking,https://careers.booking.com,big_tech,NL,unknown,,,,claude-batch-1,ATS not identified yet
+ASML,asml,https://www.asml.com/careers,other,NL,unknown,,,,claude-batch-1,ATS not identified yet
+Revolut,revolut,https://www.revolut.com/careers,fintech,GB|ES,unknown,,,,claude-batch-1,Own careers site
+Zalando,zalando,https://jobs.zalando.com,scale_up,DE,unknown,,,,claude-batch-1,ATS not identified yet
+Bloomberg,bloomberg,https://www.bloomberg.com/careers,us_eu_office,GB,unknown,,,,claude-batch-1,ATS not identified yet
+Factorial,factorial,https://factorialhr.com/careers,scale_up,ES,unknown,,,,claude-batch-1,ATS not identified yet
+Cabify,cabify,https://cabify.com/careers,scale_up,ES,unknown,,,,claude-batch-1,ATS not identified yet
+bunq,bunq,https://www.bunq.com/careers,fintech,NL,unknown,,,,claude-batch-1,ATS not identified yet
+Picnic,picnic,https://picnic.app/careers,scale_up,NL|DE,unknown,,,,claude-batch-1,ATS not identified yet
+Adyen,adyen,https://careers.adyen.com,fintech,NL|ES,greenhouse,adyen,2026-12-13T17:45:56.066Z,239,claude-batch-1,
+Stripe,stripe,https://stripe.com/jobs,us_eu_office,GB,greenhouse,stripe,2026-12-13T17:45:57.223Z,731,claude-batch-1,
+Monzo,monzo,https://monzo.com/careers,fintech,GB,greenhouse,monzo,2026-12-13T17:45:58.375Z,65,claude-batch-1,
+GoCardless,gocardless,https://gocardless.com/careers,fintech,GB,greenhouse,gocardless,2026-12-13T17:45:59.513Z,28,claude-batch-1,
+Wise,wise,https://wise.jobs,fintech,GB,greenhouse,wise,2026-12-13T17:46:00.658Z,18,claude-batch-1,
+Datadog,datadog,https://careers.datadoghq.com,us_eu_office,FR|GB|NL|ES,greenhouse,datadog,2026-12-13T17:46:01.812Z,405,claude-batch-1,
+Cloudflare,cloudflare,https://www.cloudflare.com/careers,us_eu_office,GB,greenhouse,cloudflare,2026-12-13T17:46:02.959Z,553,claude-batch-1,
+Databricks,databricks,https://www.databricks.com/company/careers,us_eu_office,NL|DE|GB,greenhouse,databricks,2026-12-13T17:46:04.118Z,802,claude-batch-1,
+Anthropic,anthropic,https://www.anthropic.com/careers,ai_startup,GB,greenhouse,anthropic,2026-12-13T17:46:05.284Z,718,claude-batch-1,
+Celonis,celonis,https://www.celonis.com/careers,scale_up,DE,greenhouse,celonis,2026-12-13T17:46:06.592Z,250,claude-batch-1,
+N26,n26,https://n26.com/en/careers,fintech,DE|ES,greenhouse,n26,2026-12-13T17:46:07.736Z,27,claude-batch-1,
+Contentful,contentful,https://www.contentful.com/careers,scale_up,DE,greenhouse,contentful,2026-12-13T17:46:08.869Z,47,claude-batch-1,
+GetYourGuide,getyourguide,https://careers.getyourguide.com,scale_up,DE,ashby,getyourguide,2026-12-13T17:46:10.092Z,76,claude-batch-1,
+Helsing,helsing,https://helsing.ai/careers,ai_startup,DE|GB|FR,greenhouse,helsing,2026-12-13T17:46:11.236Z,164,claude-batch-1,
+Intercom,intercom,https://www.intercom.com/careers,scale_up,GB,greenhouse,intercom,2026-12-13T17:46:12.375Z,142,claude-batch-1,
+HelloFresh,hellofresh,https://careers.hellofresh.com,scale_up,DE|NL,greenhouse,hellofresh,2026-12-13T17:46:13.534Z,356,claude-batch-1,
+TravelPerk,travelperk,https://www.travelperk.com/careers,scale_up,ES,ashby,perk,2026-12-13T17:46:14.766Z,104,claude-batch-1,
+Miro,miro,https://miro.com/careers,scale_up,NL|DE,greenhouse,realtimeboardglobal,2026-12-13T17:46:15.895Z,11,claude-batch-1,
+Figma,figma,https://www.figma.com/careers,us_eu_office,GB,greenhouse,figma,2026-12-13T17:46:17.034Z,147,claude-batch-1,
+MongoDB,mongodb,https://www.mongodb.com/careers,us_eu_office,GB,greenhouse,mongodb,2026-12-13T17:46:18.192Z,450,claude-batch-1,
+Elastic,elastic,https://www.elastic.co/careers,us_eu_office,NL,greenhouse,elastic,2026-12-13T17:46:19.339Z,341,claude-batch-1,
+Glovo,glovo,https://jobs.glovoapp.com,scale_up,ES,unknown,,,,claude-batch-1,ATS not identified yet
+Doctolib,doctolib,https://careers.doctolib.com,scale_up,FR|DE,ashby,doctolib,2026-12-13T17:46:20.451Z,124,claude-batch-1,
+Trade Republic,trade-republic,https://traderepublic.com/careers,fintech,DE,greenhouse,traderepublicbank,2026-12-13T17:46:21.588Z,36,claude-batch-1,
+Wayve,wayve,https://wayve.ai/careers,ai_startup,GB,ashby,wayve,2026-12-13T17:46:22.781Z,143,claude-batch-1,
+Personio,personio,https://www.personio.com/about-personio/careers,scale_up,DE|ES,unknown,,,,claude-batch-1,ATS not identified yet (probably its own Personio board)
+Deliveroo,deliveroo,https://careers.deliveroo.co.uk,scale_up,GB,greenhouse,deliveroo,2026-12-13T17:46:24.044Z,186,claude-batch-1,
+Mollie,mollie,https://www.mollie.com/careers,fintech,NL,ashby,mollie,2026-12-13T17:46:25.191Z,49,claude-batch-1,
+Typeform,typeform,https://www.typeform.com/careers,scale_up,ES,greenhouse,typeform,2026-12-13T17:46:26.329Z,6,claude-batch-1,
+Spotify,spotify,https://www.lifeatspotify.com,scale_up,GB,unknown,,,,claude-batch-1,Lever board exists but is empty; moved elsewhere
+Palantir,palantir,https://www.palantir.com/careers,us_eu_office,GB,lever,palantir,2026-12-13T17:46:30.135Z,309,claude-batch-1,
+Mistral AI,mistral-ai,https://mistral.ai/careers,ai_startup,FR|GB,unknown,,,,claude-batch-1,ATS not identified yet (not on Lever any more)
+Qonto,qonto,https://qonto.com/en/careers,fintech,FR|DE|ES,ashby,qonto,2026-12-13T17:46:31.349Z,60,claude-batch-1,
+Alan,alan,https://alan.com/careers,scale_up,FR|ES,ashby,alan,2026-12-13T17:46:32.542Z,135,claude-batch-1,
+Back Market,back-market,https://www.backmarket.com/careers,scale_up,FR,ashby,backmarket,2026-12-13T17:46:33.692Z,27,claude-batch-1,
+OpenAI,openai,https://openai.com/careers,ai_startup,GB,ashby,openai,2026-12-13T17:46:34.947Z,904,claude-batch-1,
+ElevenLabs,elevenlabs,https://elevenlabs.io/careers,ai_startup,GB,ashby,elevenlabs,2026-12-13T17:46:36.113Z,83,claude-batch-1,
+Synthesia,synthesia,https://www.synthesia.io/careers,ai_startup,GB,ashby,synthesia,2026-12-13T17:46:37.266Z,19,claude-batch-1,
+Cohere,cohere,https://cohere.com/careers,ai_startup,GB|FR,ashby,cohere,2026-12-13T17:46:38.430Z,117,claude-batch-1,
+Photoroom,photoroom,https://www.photoroom.com/company,ai_startup,FR,ashby,photoroom,2026-12-13T17:46:39.571Z,8,claude-batch-1,
+Pigment,pigment,https://www.pigment.com/careers,scale_up,FR|GB,lever,pigment,2026-12-13T17:46:42.371Z,125,claude-batch-1,
+PolyAI,polyai,https://poly.ai/careers,ai_startup,GB,greenhouse,polyai,2026-12-13T17:46:43.539Z,11,claude-batch-1,
+Hugging Face,hugging-face,https://huggingface.co/jobs,ai_startup,FR,workable,huggingface,2026-12-13T17:41:29.561Z,7,claude-batch-1,
+Ubisoft,ubisoft,https://www.ubisoft.com/en-us/company/careers,other,FR|ES|DE,smartrecruiters,Ubisoft2,2026-12-13T17:46:45.730Z,242,claude-batch-1,
+Visa,visa,https://corporate.visa.com/en/jobs,us_eu_office,GB,unknown,,,,claude-batch-1,SmartRecruiters board empty; ATS not identified yet
