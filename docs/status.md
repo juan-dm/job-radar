@@ -23,6 +23,5 @@ Source of truth for where the build is. Updated by `/wrap-up` at the end of ever
 
 ## Before step 6
 - Buy the domain.
-- Check that running a free site with users is allowed on a Student visa.
 - Check search volumes for Germany, France and the Netherlands.
 - Confirm the Personio and Recruitee job feeds are public.
