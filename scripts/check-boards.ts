@@ -3,6 +3,7 @@
  * then writes the results back into data/companies.csv.
  *
  * Run: npx tsx scripts/check-boards.ts
+ *      npx tsx scripts/check-boards.ts --force   (ignores the 24 h rule below)
  *
  * For each company on a supported job-board system (ats), it reads the
  * board's open jobs from that system's public API, then sets:
@@ -13,6 +14,14 @@
  * A board with 0 jobs is never marked verified: some systems answer
  * "200 OK, 0 jobs" for missing or abandoned boards, so 0 can't tell a
  * real board from a wrong ID. Those rows are listed for a manual check.
+ *
+ * A board must also be the company's own (lib/company-names.ts):
+ * - Greenhouse, SmartRecruiters, Workable report a company name, which
+ *   must equal ours after normalising.
+ * - Lever and Ashby don't, so at least one job description must mention
+ *   our company name.
+ * If not, the row isn't marked verified and is listed. When a mismatch
+ * is fine (e.g. a rename), add "board name: <name>" to the row's notes.
  *
  * When countries can't come from a feed (ats=unknown, 0 jobs, board not
  * found, or no jobs in our countries right now), the current value stays
@@ -31,6 +40,7 @@ import {
   orderCountries,
   type Country,
 } from "../lib/countries";
+import { mentionsCompany, sameCompany } from "../lib/company-names";
 
 const CSV_PATH = "data/companies.csv";
 // Tells board owners who is calling and where to find out more.
@@ -42,6 +52,9 @@ const DELAY_MS = 1000;
 const MIN_GAP_MS: Record<string, number> = { workable: 5000 };
 const TIMEOUT_MS = 15_000;
 const RECHECK_AFTER_MS = 24 * 60 * 60 * 1000;
+// --force checks every board, even those verified in the last 24 h,
+// e.g. after a change to how locations are read.
+const FORCE = process.argv.includes("--force");
 const GUESSED = "countries guessed";
 
 // Same names as the columns of the companies table, so the step 2c load
@@ -113,19 +126,46 @@ function countriesInFreeText(text: string): Country[] {
 
 // The parts of each system's job data that we read.
 type GreenhouseJob = {
+  company_name?: string;
   location?: { name?: string };
   metadata?: { name?: string; value?: unknown }[] | null;
 };
-type LeverPosting = { country?: string; categories?: { location?: string; allLocations?: string[] } };
+type LeverPosting = {
+  country?: string;
+  categories?: { location?: string; allLocations?: string[] };
+  openingPlain?: string;
+  descriptionPlain?: string;
+  descriptionBodyPlain?: string;
+  additionalPlain?: string;
+};
 type AshbyPlace = { location?: string; address?: { postalAddress?: { addressCountry?: string } } };
-type AshbyJob = AshbyPlace & { secondaryLocations?: AshbyPlace[] };
+type AshbyJob = AshbyPlace & { secondaryLocations?: AshbyPlace[]; descriptionPlain?: string };
 type WorkableJob = { country?: string; locations?: { countryCode?: string }[] };
+
+// Whether the board is the company's own, and what the board said,
+// for the report.
+type Identity = { matches: boolean; boardSays: string };
+
+/** For systems that report a company name: it must equal one of ours. */
+function byCompanyName(boardNames: string[], ourNames: string[]): Identity {
+  const names = [...new Set(boardNames.map((name) => name.trim()).filter((name) => name !== ""))];
+  const matches = names.some((board) => ourNames.some((ours) => sameCompany(ours, board)));
+  return { matches, boardSays: names.length > 0 ? `name "${names.join('" / "')}"` : "no company name" };
+}
+
+/** For systems without a company name: some job description must mention ours. */
+function byDescriptions(descriptions: string[], ourNames: string[]): Identity {
+  const matches = descriptions.some((text) => ourNames.some((ours) => mentionsCompany(text, ours)));
+  return { matches, boardSays: `none of ${descriptions.length} job descriptions mention "${ourNames.join('" or "')}"` };
+}
 
 type Board = {
   // Public URLs that list a board's jobs, tried in order until one isn't a 404.
   urls: (id: string) => string[];
   // Reads the number of open jobs out of the JSON answer.
   countJobs: (body: unknown) => number;
+  // Checks the board is the company's own, from the same JSON answer.
+  identify: (body: unknown, ourNames: string[]) => Identity;
   // Our countries among the jobs' locations, from the same JSON answer.
   // (SmartRecruiters makes extra requests instead; see below.)
   findCountries: (body: unknown, id: string) => Promise<Country[]>;
@@ -135,6 +175,12 @@ const BOARDS: Record<string, Board> = {
   greenhouse: {
     urls: (id) => [`https://boards-api.greenhouse.io/v1/boards/${id}/jobs`],
     countJobs: (body) => listOf((body as { jobs?: unknown }).jobs).length,
+    // Every job carries company_name.
+    identify: (body, ourNames) =>
+      byCompanyName(
+        listOf<GreenhouseJob>((body as { jobs?: unknown }).jobs).map((job) => job.company_name ?? ""),
+        ourNames,
+      ),
     // Free text only, e.g. "Cardiff, London or Remote (UK)". Some
     // companies put the work style there ("Hybrid") and the place in a
     // custom field (Cloudflare: "Job Posting Location"), so we also read
@@ -161,6 +207,17 @@ const BOARDS: Record<string, Board> = {
       `https://api.eu.lever.co/v0/postings/${id}?mode=json`,
     ],
     countJobs: (body) => listOf(body).length,
+    // No company name in the data, so we look for it in the descriptions.
+    // (Not the URLs: they contain the board ID, which proves nothing.)
+    identify: (body, ourNames) =>
+      byDescriptions(
+        listOf<LeverPosting>(body).map((posting) =>
+          [posting.openingPlain, posting.descriptionPlain, posting.descriptionBodyPlain, posting.additionalPlain]
+            .filter((part) => part)
+            .join("\n"),
+        ),
+        ourNames,
+      ),
     // country is a code for the main location only; allLocations (text)
     // lists every location, so we read both.
     findCountries: async (body) => {
@@ -178,6 +235,12 @@ const BOARDS: Record<string, Board> = {
   ashby: {
     urls: (id) => [`https://api.ashbyhq.com/posting-api/job-board/${id}`],
     countJobs: (body) => listOf((body as { jobs?: unknown }).jobs).length,
+    // No company name in the data, so we look for it in the descriptions.
+    identify: (body, ourNames) =>
+      byDescriptions(
+        listOf<AshbyJob>((body as { jobs?: unknown }).jobs).map((job) => job.descriptionPlain ?? ""),
+        ourNames,
+      ),
     // Each place (main + secondaryLocations) has a country name such as
     // "United Kingdom"; its free-text name is the fallback.
     findCountries: async (body) => {
@@ -194,6 +257,8 @@ const BOARDS: Record<string, Board> = {
   workable: {
     urls: (id) => [`https://apply.workable.com/api/v1/widget/accounts/${id}`],
     countJobs: (body) => listOf((body as { jobs?: unknown }).jobs).length,
+    // The account's name.
+    identify: (body, ourNames) => byCompanyName([String((body as { name?: unknown }).name ?? "")], ourNames),
     // locations[].countryCode is a 2-letter code; the job's country name
     // is the fallback.
     findCountries: async (body) => {
@@ -213,6 +278,11 @@ const BOARDS: Record<string, Board> = {
     // limit=1: we only need the total, not the postings themselves.
     urls: (id) => [`https://api.smartrecruiters.com/v1/companies/${id}/postings?limit=1`],
     countJobs: totalFound,
+    // Each posting carries company.name; we have the first one.
+    identify: (body, ourNames) => {
+      const postings = listOf<{ company?: { name?: string } }>((body as { content?: unknown }).content);
+      return byCompanyName([postings[0]?.company?.name ?? ""], ourNames);
+    },
     // Jobs come in pages of 100, so instead of reading every page we ask
     // for each of our countries with the country filter: 5 requests.
     findCountries: async (_body, id) => {
@@ -239,10 +309,11 @@ const NOT_CHECKABLE_YET = new Set(["personio", "recruitee", "teamtailor"]);
 type Result =
   | { status: "ok"; jobCount: number; countries: Country[] }
   | { status: "zero_jobs"; jobCount: number }
+  | { status: "name_mismatch"; jobCount: number; boardSays: string }
   | { status: "not_found" }
   | { status: "error"; message: string };
 
-async function checkBoard(system: string, board: Board, id: string): Promise<Result> {
+async function checkBoard(system: string, board: Board, id: string, ourNames: string[]): Promise<Result> {
   try {
     const safeId = encodeURIComponent(id);
     for (const url of board.urls(safeId)) {
@@ -252,6 +323,8 @@ async function checkBoard(system: string, board: Board, id: string): Promise<Res
       const body: unknown = await res.json();
       const jobCount = board.countJobs(body);
       if (jobCount === 0) return { status: "zero_jobs", jobCount };
+      const identity = board.identify(body, ourNames);
+      if (!identity.matches) return { status: "name_mismatch", jobCount, boardSays: identity.boardSays };
       return { status: "ok", jobCount, countries: await board.findCountries(body, safeId) };
     }
     return { status: "not_found" };
@@ -277,6 +350,18 @@ function markGuessed(row: Row, guessed: boolean) {
   row.notes = parts.join("; ");
 }
 
+// ---------- Names a board may use for this company ----------
+
+const BOARD_NAME = "board name:";
+
+/** Our name, plus any "board name: X" accepted by hand in notes (e.g. after a rename). */
+function acceptedNames(row: Row): string[] {
+  const extra = noteParts(row)
+    .filter((part) => part.toLowerCase().startsWith(BOARD_NAME))
+    .map((part) => part.slice(BOARD_NAME.length).trim());
+  return [row.name, ...extra];
+}
+
 // ---------- Main ----------
 
 async function main() {
@@ -293,8 +378,15 @@ async function main() {
   // the results so far.
   const save = () => writeFileSync(CSV_PATH, stringify(rows, { header: true, columns: [...COLUMNS] }));
 
-  const counts: Record<Result["status"], number> = { ok: 0, zero_jobs: 0, not_found: 0, error: 0 };
+  const counts: Record<Result["status"], number> = {
+    ok: 0,
+    zero_jobs: 0,
+    name_mismatch: 0,
+    not_found: 0,
+    error: 0,
+  };
   const problems: string[] = [];
+  const nameMismatches: string[] = [];
   const countryChanges: string[] = [];
   const noLocalJobs: Row[] = [];
   const unknownAts: Row[] = [];
@@ -320,12 +412,12 @@ async function main() {
       continue;
     }
     const checkedAgo = Date.now() - Date.parse(row.board_verified_at);
-    if (row.board_verified_at !== "" && checkedAgo < RECHECK_AFTER_MS) {
+    if (!FORCE && row.board_verified_at !== "" && checkedAgo < RECHECK_AFTER_MS) {
       skippedRecent++;
       continue;
     }
 
-    const result = await checkBoard(row.ats, board, row.ats_board_id);
+    const result = await checkBoard(row.ats, board, row.ats_board_id, acceptedNames(row));
     counts[result.status]++;
     const where = `${row.ats}/${row.ats_board_id}`;
 
@@ -347,6 +439,16 @@ async function main() {
       row.board_verified_at = "";
       markGuessed(row, true);
       problems.push(`${row.name}: 0 jobs on ${where}. Real board with no openings, or wrong ID? Check by hand.`);
+    } else if (result.status === "name_mismatch") {
+      // The board has jobs, but maybe not this company's: record the
+      // count, but don't verify it or take countries from it.
+      row.board_job_count = String(result.jobCount);
+      row.board_verified_at = "";
+      markGuessed(row, true);
+      nameMismatches.push(
+        `${row.name} (${where}, ${result.jobCount} jobs): ${result.boardSays}. ` +
+          `If it's the right board, add "board name: <name>" to notes; otherwise fix the board ID.`,
+      );
     } else if (result.status === "not_found") {
       row.board_job_count = "";
       row.board_verified_at = "";
@@ -365,13 +467,20 @@ async function main() {
 
   save();
 
-  const checked = counts.ok + counts.zero_jobs + counts.not_found + counts.error;
+  const checked = Object.values(counts).reduce((sum, count) => sum + count, 0);
   const seconds = Math.round((Date.now() - started) / 1000);
   console.log(`\nChecked ${checked} boards in ${seconds} s (skipped ${skippedRecent} verified in the last 24 h)`);
-  console.log(`  ok         ${counts.ok}`);
-  console.log(`  zero_jobs  ${counts.zero_jobs}  (not marked verified)`);
-  console.log(`  not_found  ${counts.not_found}`);
-  console.log(`  error      ${counts.error}`);
+  console.log(`  ok             ${counts.ok}`);
+  console.log(`  zero_jobs      ${counts.zero_jobs}  (not marked verified)`);
+  console.log(`  name_mismatch  ${counts.name_mismatch}  (not marked verified)`);
+  console.log(`  not_found      ${counts.not_found}`);
+  console.log(`  error          ${counts.error}`);
+
+  if (nameMismatches.length > 0) {
+    console.log(`\nBoard name doesn't match ours (${nameMismatches.length}):`);
+    for (const mismatch of nameMismatches) console.log(`  - ${mismatch}`);
+    process.exitCode = 1;
+  }
 
   if (countryChanges.length > 0) {
     console.log(`\nCountries changed (${countryChanges.length}):`);

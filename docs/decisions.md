@@ -87,3 +87,13 @@ One entry per significant decision: what was decided, the options considered, an
 - **Options considered:** Free judgement per company; several categories per company; one category from ordered rules.
 - **Why:** Ordered rules give the same answer whoever adds the row, and one category keeps the site's filters simple. The order puts what a student filters on first (AI, fintech) before where the company is from. Employee counts and headquarters come from the company's own site or Wikipedia when the row is added.
 - **Applied to batch 1:** Stripe, Visa and Bloomberg moved from us_eu_office to fintech, Alan (health insurance) from scale_up to fintech, and Zalando (listed, about 15,000 employees) from scale_up to big_tech.
+
+### 2026-12-15: A board must prove it belongs to the company
+- **Decision:** `check-boards` only marks a board verified if it's the company's own.
+  - Greenhouse (`company_name` on each job), SmartRecruiters (`company.name`) and Workable (account `name`): the name must equal ours after normalising (lowercase, no accents or punctuation, `&` = "and", legal forms like GmbH/SE/Ltd/Group dropped).
+  - Lever and Ashby give no company name: at least one job description must mention ours as whole words.
+  - A mismatch records the job count but not the verified time, keeps countries as guessed, and lists the row in the report. If a mismatch is fine (e.g. a rename), `board name: <name>` in the row's notes adds that name for that row.
+- **Options considered:** Partial matching (one name contains the other); fuzzy matching (edit distance); strict equality plus a by-hand override.
+- **Why:** Partial matching is exactly what lets "Wise" match "Wise Worksite Field Sales", and fuzzy matching makes short names collide. Strict equality flags some real variants ("Mistral AI" vs "Mistral"), but each needs clearing by hand only once, and a wrong board can't slip through. Descriptions are searched as whole words, so "Alan" doesn't match "balance". Job URLs are not searched, because they contain the board ID itself.
+- **Known weakness:** the Lever/Ashby description check is weaker for short names that are also ordinary words ("Wise", "Alan"): a wrong board passes if any description uses the word. If that bites, require the name next to "at", "join" or "about".
+- **`--force`:** ignores the 24 h skip, for reruns after a change to how boards are read.
