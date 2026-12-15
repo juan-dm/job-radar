@@ -46,3 +46,13 @@ One entry per real failure: what happened, the cause, the fix, and what changed 
 - **Cause:** Node 20's test runner only looks for `.js` files by default, and Node 20 can't expand globs itself.
 - **Fix:** `npm test` passes `tests/*.test.ts`. On Mac and Linux the shell expands it; on Windows, Node 22+ expands it.
 - **Prevention:** Upgrade Node to 22 or later (Vercel already defaults to newer). Then globs work everywhere.
+
+### 2026-12-15: `load-companies` failed on Node 20
+- **What happened:** `npm run load-companies` stopped with "Node.js 20 detected without native WebSocket support" from `@supabase/supabase-js`. An earlier run had also stopped on a missing `SUPABASE_SECRET_KEY`, which was fixed in `.env.local`.
+- **Cause:** supabase-js 2.x creates a realtime (WebSocket) client even when you only read and write tables, and it needs Node's built-in `WebSocket`, which Node 20 doesn't have. Node 20 is also past end of life (April 2026) and deprecated on Vercel.
+- **Fix:**
+  - Moved the project to Node 24 LTS: `.nvmrc` holds `24`, `package.json` has `"engines": { "node": "24.x" }`, and `@types/node` is on 24.
+  - Installed with `nvm install 24`. We didn't add the `ws` package as a workaround.
+- **Prevention:**
+  - `engines` makes npm warn (`EBADENGINE`) on the wrong Node version, and `nvm use` in the repo picks the right one.
+  - On Vercel, `engines.node` overrides the project setting, so a range like `>=24` would build on the newest Node (26.x today). `24.x` keeps local and Vercel on the same version.

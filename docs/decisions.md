@@ -106,3 +106,12 @@ One entry per significant decision: what was decided, the options considered, an
   - One bulk request is one Postgres statement, so a single bad row cancels the whole load instead of leaving the table half-updated.
   - Deleting a company will also delete or orphan its jobs, so it stays a deliberate, manual step.
 - **Secret key:** only in `.env.local`, read by the script with Node's `loadEnvFile`. It never gets `NEXT_PUBLIC_`, never goes to Vercel and is never printed.
+
+### 2026-12-15: Node 24 LTS everywhere, pinned as `24.x`
+- **Decision:** Node 24 locally (`.nvmrc`) and on Vercel (`"engines": { "node": "24.x" }`), with the Vercel project setting set to match. `@types/node` is on 24.
+- **Options considered:** Stay on Node 20 and add the `ws` package; Node 22, 24 or 26; a range like `">=24"` or one major version like `"24.x"`.
+- **Why:**
+  - Node 20 is end of life, and supabase-js needs the native WebSocket that Node 22 and later have.
+  - 24 over 22: Node 22 reaches end of life on 30 April 2027, around when the site goes public. Node 24 is supported until 30 April 2028. The first pick was 22, switched to 24 the same day, before anything was pushed.
+  - 24 over 26: 26 only became LTS in October 2026, so 24 has had longer for libraries to be tested on it.
+  - Vercel builds with the latest version matching `engines`, so `">=24"` would build on 26.x while local runs 24. `"24.x"` keeps them the same, so "works on my machine" means "works on Vercel".
