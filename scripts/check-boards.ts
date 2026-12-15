@@ -29,10 +29,8 @@
  *
  * Boards verified in the last 24 h are skipped.
  */
-import { readFileSync, writeFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
-import { parse } from "csv-parse/sync";
-import { stringify } from "csv-stringify/sync";
+import { COMPANIES_CSV, readCompanies, writeCompanies, type CompanyRow } from "../lib/company-csv";
 import {
   COUNTRIES,
   countriesInText,
@@ -42,7 +40,6 @@ import {
 } from "../lib/countries";
 import { mentionsCompany, sameCompany } from "../lib/company-names";
 
-const CSV_PATH = "data/companies.csv";
 // Tells board owners who is calling and where to find out more.
 const USER_AGENT = "JobRadarBot/0.1 (+https://github.com/juan-dm/job-radar)";
 // Smallest gap between any two requests.
@@ -57,23 +54,7 @@ const RECHECK_AFTER_MS = 24 * 60 * 60 * 1000;
 const FORCE = process.argv.includes("--force");
 const GUESSED = "countries guessed";
 
-// Same names as the columns of the companies table, so the step 2c load
-// script can copy rows across. countries is stored as "GB|DE" here;
-// the loader turns it into a Postgres array.
-const COLUMNS = [
-  "name",
-  "slug",
-  "website",
-  "category",
-  "countries",
-  "ats",
-  "ats_board_id",
-  "board_verified_at",
-  "board_job_count",
-  "source",
-  "notes",
-] as const;
-type Row = Record<(typeof COLUMNS)[number], string>;
+type Row = CompanyRow;
 
 // ---------- Polite requests ----------
 
@@ -370,18 +351,11 @@ function acceptedNames(row: Row): string[] {
 // ---------- Main ----------
 
 async function main() {
-  const rows: Row[] = parse(readFileSync(CSV_PATH, "utf8"), {
-    columns: true,
-    skip_empty_lines: true,
-    trim: true,
-  });
-  const header = Object.keys(rows[0] ?? {});
-  const missing = COLUMNS.filter((column) => !header.includes(column));
-  if (missing.length > 0) throw new Error(`${CSV_PATH} is missing columns: ${missing.join(", ")}`);
+  const rows = readCompanies();
 
   // Saved after every board, so stopping halfway (Ctrl-C, crash) keeps
   // the results so far.
-  const save = () => writeFileSync(CSV_PATH, stringify(rows, { header: true, columns: [...COLUMNS] }));
+  const save = () => writeCompanies(rows);
 
   const counts: Record<Result["status"], number> = {
     ok: 0,
@@ -522,7 +496,7 @@ async function main() {
     for (const problem of problems) console.log(`  - ${problem}`);
     process.exitCode = 1;
   }
-  console.log(`\nResults written to ${CSV_PATH}`);
+  console.log(`\nResults written to ${COMPANIES_CSV}`);
 }
 
 main().catch((err) => {

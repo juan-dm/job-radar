@@ -97,3 +97,12 @@ One entry per significant decision: what was decided, the options considered, an
 - **Why:** Partial matching is exactly what lets "Wise" match "Wise Worksite Field Sales", and fuzzy matching makes short names collide. Strict equality flags some real variants ("Mistral AI" vs "Mistral"), but each needs clearing by hand only once, and a wrong board can't slip through. Descriptions are searched as whole words, so "Alan" doesn't match "balance". Job URLs are not searched, because they contain the board ID itself.
 - **Known weakness:** the Lever/Ashby description check is weaker for short names that are also ordinary words ("Wise", "Alan"): a wrong board passes if any description uses the word. If that bites, require the name next to "at", "join" or "about".
 - **`--force`:** ignores the 24 h skip, for reruns after a change to how boards are read.
+
+### 2026-12-15: Load companies by upsert on slug, never delete
+- **Decision:** `npm run load-companies` sends every CSV row in one upsert (insert, or update when the slug exists) with the secret key, then lists rows that are in the table but not in the CSV, without deleting them.
+- **Options considered:** Delete everything and re-insert; upsert row by row; one bulk upsert.
+- **Why:**
+  - Delete-and-insert would give every company a new `id`, which breaks links once jobs reference companies (step 3).
+  - One bulk request is one Postgres statement, so a single bad row cancels the whole load instead of leaving the table half-updated.
+  - Deleting a company will also delete or orphan its jobs, so it stays a deliberate, manual step.
+- **Secret key:** only in `.env.local`, read by the script with Node's `loadEnvFile`. It never gets `NEXT_PUBLIC_`, never goes to Vercel and is never printed.
