@@ -111,15 +111,19 @@ function totalFound(body: unknown): number {
   return total;
 }
 
-// Location texts that named none of our countries, with how often each
-// appeared. Printed at the end, to spot cities missing from lib/countries.ts.
-const unmatchedTexts = new Map<string, number>();
+// Location texts that named none of our countries: how often each
+// appeared, and on which boards. Printed at the end, to spot cities
+// missing from lib/countries.ts.
+const unmatchedTexts = new Map<string, { count: number; boards: Set<string> }>();
 
-/** countriesInText, but also remembers texts that matched nothing. */
-function countriesInFreeText(text: string): Country[] {
+/** countriesInText, but also remembers texts that matched nothing, and the board they came from. */
+function countriesInFreeText(text: string, board: string): Country[] {
   const found = countriesInText(text);
   if (found.length === 0 && text.trim() !== "") {
-    unmatchedTexts.set(text, (unmatchedTexts.get(text) ?? 0) + 1);
+    const entry = unmatchedTexts.get(text) ?? { count: 0, boards: new Set<string>() };
+    entry.count++;
+    entry.boards.add(board);
+    unmatchedTexts.set(text, entry);
   }
   return found;
 }
@@ -168,7 +172,8 @@ type Board = {
   identify: (body: unknown, ourNames: string[]) => Identity;
   // Our countries among the jobs' locations, from the same JSON answer.
   // (SmartRecruiters makes extra requests instead; see below.)
-  findCountries: (body: unknown, id: string) => Promise<Country[]>;
+  // `where` (e.g. "greenhouse/stripe") labels unmatched texts in the report.
+  findCountries: (body: unknown, id: string, where: string) => Promise<Country[]>;
 };
 
 const BOARDS: Record<string, Board> = {
@@ -185,15 +190,15 @@ const BOARDS: Record<string, Board> = {
     // companies put the work style there ("Hybrid") and the place in a
     // custom field (Cloudflare: "Job Posting Location"), so we also read
     // any custom field with "location" in its name.
-    findCountries: async (body) => {
+    findCountries: async (body, _id, where) => {
       const found: Country[] = [];
       for (const job of listOf<GreenhouseJob>((body as { jobs?: unknown }).jobs)) {
-        found.push(...countriesInFreeText(job.location?.name ?? ""));
+        found.push(...countriesInFreeText(job.location?.name ?? "", where));
         for (const field of job.metadata ?? []) {
           if (!field.name?.toLowerCase().includes("location")) continue;
           const values = Array.isArray(field.value) ? field.value : [field.value];
           for (const value of values) {
-            if (typeof value === "string") found.push(...countriesInFreeText(value));
+            if (typeof value === "string") found.push(...countriesInFreeText(value, where));
           }
         }
       }
@@ -220,14 +225,14 @@ const BOARDS: Record<string, Board> = {
       ),
     // country is a code for the main location only; allLocations (text)
     // lists every location, so we read both.
-    findCountries: async (body) => {
+    findCountries: async (body, _id, where) => {
       const found: Country[] = [];
       for (const posting of listOf<LeverPosting>(body)) {
         const main = countryFromCode(posting.country);
         if (main) found.push(main);
         const all = posting.categories?.allLocations ?? [];
         const texts = all.length > 0 ? all : [posting.categories?.location ?? ""];
-        for (const text of texts) found.push(...countriesInFreeText(text));
+        for (const text of texts) found.push(...countriesInFreeText(text, where));
       }
       return orderCountries(found);
     },
@@ -243,12 +248,12 @@ const BOARDS: Record<string, Board> = {
       ),
     // Each place (main + secondaryLocations) has a country name such as
     // "United Kingdom"; its free-text name is the fallback.
-    findCountries: async (body) => {
+    findCountries: async (body, _id, where) => {
       const found: Country[] = [];
       for (const job of listOf<AshbyJob>((body as { jobs?: unknown }).jobs)) {
         for (const place of [job, ...(job.secondaryLocations ?? [])]) {
           const countryName = place.address?.postalAddress?.addressCountry;
-          found.push(...(countryName ? countriesInText(countryName) : countriesInFreeText(place.location ?? "")));
+          found.push(...(countryName ? countriesInText(countryName) : countriesInFreeText(place.location ?? "", where)));
         }
       }
       return orderCountries(found);
@@ -325,7 +330,7 @@ async function checkBoard(system: string, board: Board, id: string, ourNames: st
       if (jobCount === 0) return { status: "zero_jobs", jobCount };
       const identity = board.identify(body, ourNames);
       if (!identity.matches) return { status: "name_mismatch", jobCount, boardSays: identity.boardSays };
-      return { status: "ok", jobCount, countries: await board.findCountries(body, safeId) };
+      return { status: "ok", jobCount, countries: await board.findCountries(body, safeId, `${system}/${id}`) };
     }
     return { status: "not_found" };
   } catch (err) {
@@ -503,9 +508,13 @@ async function main() {
   console.log(`\nCountries still guessed: ${rows.filter(isGuessed).length} of ${rows.length} companies`);
 
   if (unmatchedTexts.size > 0) {
-    const top = [...unmatchedTexts].sort((a, b) => b[1] - a[1]).slice(0, 20);
+    const top = [...unmatchedTexts].sort((a, b) => b[1].count - a[1].count).slice(0, 20);
     console.log(`\nLocation texts with none of our countries (top ${top.length} of ${unmatchedTexts.size}):`);
-    for (const [text, count] of top) console.log(`  ${String(count).padStart(4)}× ${text}`);
+    for (const [text, { count, boards }] of top) {
+      const names = [...boards];
+      const shown = names.slice(0, 3).join(", ") + (names.length > 3 ? ` +${names.length - 3} more` : "");
+      console.log(`  ${String(count).padStart(4)}× ${text}  (${shown})`);
+    }
   }
 
   if (problems.length > 0) {
