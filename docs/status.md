@@ -27,9 +27,11 @@ Source of truth for where the build is. Updated by `/wrap-up` at the end of ever
   - Feed readers for all 8 systems (`lib/crawler/`), tested on cut-down real feeds; every job link must be http(s); `jobs.seniority` added.
   - robots.txt read on every feed host. SmartRecruiters' API host blocks bots, so its 8 companies are out of the crawler and `check-boards` (decisions.md, what-broke.md). Scalable Capital and Ubisoft have no board on our other systems.
   - Crawl logic (`diff.ts`, `due.ts`, `store.ts`, `crawl.ts`) and `npm run crawl`.
+  - First full load: 142 boards, 0 failed, 10,161 jobs in 163 s. Open jobs in our countries: 4,042 (DE 1,734, GB 1,220, FR 815, ES 525, NL 319); 4,508 with a description. `jobs` is 23 MB of the free 500 MB. A second crawl of one board per system wrote nothing.
+  - [Check] unplaced jobs: 563 kept a description without a country. Most are US cities with the state written out ("San Francisco, California", "Seattle, Washington"); 14 say "Anywhere in France, Belgium, Spain".
 
 ## Next action
-1. Step 3, in this order: first full load with `npm run crawl`, then the [Check] of unplaced jobs → scheduled function on Vercel, deployed first without `SUPABASE_SECRET_KEY`; curl tests that `/api/crawl` can't be triggered; only then add the key (Production only, Sensitive) → `check-boards` reuses the readers → watch 3 days of runs.
+1. Step 3, in this order: fix Workable jobs listed once per location (same ID; only the first copy's location is stored, 27 copies on Homa Games and Deblock) → place "Anywhere in France, Belgium, Spain" in FR/ES, and US state names, "Dublin, IE" and "Zürich, CH" as elsewhere → scheduled function on Vercel, deployed first without `SUPABASE_SECRET_KEY`; curl tests that `/api/crawl` can't be triggered; only then add the key (Production only, Sensitive) → `check-boards` reuses the readers → watch 3 days of runs.
 2. Alongside: batch 2b (Spain top-up from EarlyCareers' list or levels.fyi; the VC boards had only 35 companies with a Spanish office), then more batches to 300–500 companies.
 
 ## Blocking
