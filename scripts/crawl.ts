@@ -4,6 +4,7 @@
  *
  * Run: npm run crawl                       (every board that's due)
  *      npm run crawl -- --company <slug>   (one company, due or not)
+ *      npm run crawl -- --all              (every board, due or not: after a reader changed)
  *      npm run crawl -- --minutes 4        (stop starting boards after 4 minutes)
  *
  * Needs NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SECRET_KEY in .env.local.
@@ -18,8 +19,9 @@ import { requireEnv } from "../lib/env";
 
 async function main() {
   const { values } = parseArgs({
-    options: { company: { type: "string" }, minutes: { type: "string" } },
+    options: { company: { type: "string" }, all: { type: "boolean" }, minutes: { type: "string" } },
   });
+  if (values.all && values.company !== undefined) throw new Error("use --all or --company, not both");
   const minutes = values.minutes === undefined ? undefined : Number(values.minutes);
   if (minutes !== undefined && !(minutes > 0)) throw new Error(`--minutes must be a number above 0, not "${values.minutes}"`);
 
@@ -33,6 +35,7 @@ async function main() {
   const summary = await runCrawl(db, {
     trigger: "manual",
     onlySlug: values.company,
+    all: values.all,
     budgetMs: minutes === undefined ? undefined : minutes * 60_000,
     log: console.log,
   });

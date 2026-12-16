@@ -68,3 +68,15 @@ One entry per real failure: what happened, the cause, the fix, and what changed 
 - **Cause:** The prevention rule from the Getro entry above was applied to new hosts only. Job-board APIs published for public use were assumed to welcome bots, so their robots.txt was never read. A published API and a robots.txt that blocks bots can both be true.
 - **Fix:** SmartRecruiters is out of the crawler and of `check-boards` (`BLOCKED_BY_ROBOTS` in `lib/crawler/readers.ts`). Its reader stays in the code, unused. 8 companies are affected, including Scalable Capital and Ubisoft (45 of 271 early-career titles in the 16 Dec count).
 - **Prevention:** A system joins `READERS` only after its feed host's robots.txt has been read. Every host and its result is listed in `decisions.md` ("robots.txt on every feed host; SmartRecruiters out"). Per-company hosts (`<board>.recruitee.com`, `<board>.jobs.personio.de`, `<board>.teamtailor.com`) were checked on one board each.
+
+### 2026-12-16: Workable jobs in several places kept only their first place
+- **What happened:** After the first full crawl, 27 jobs on Homa Games' and Deblock's Workable boards were skipped as repeated IDs. Deblock's "Finance Manager" was stored as Spain only, though it's also offered in France and London.
+- **Cause:** Workable's job list repeats a job once per place, each copy with the same shortcode and description. The reader turned each copy into its own job, and the crawl diff keeps only the first copy of an ID, as it should for true repeats.
+- **Fix:** `parseWorkable` groups the copies by shortcode and makes one job with every place.
+- **Prevention:** The crawl log prints "skipped" per board; any skip is now worth a look at that system's raw feed.
+
+### 2026-12-16: Ashby's "European Union" hid the job's real location
+- **What happened:** The [Check] after the first full crawl found 563 jobs with no country. Among them were Alan's "Paris, France; Madrid, Spain; …" and finmid's "Berlin / London / Remote", which plainly name our countries.
+- **Cause:** Ashby gives "European Union" as the address country of remote-friendly jobs. `placeJob` read the country name before the text and stopped there, even though "European Union" places nothing.
+- **Fix:** a country name that places nothing (neither one of ours nor clearly elsewhere) leaves the decision to the job's text.
+- **Prevention:** Tests now cover a vague country name with a clear text. The [Check] query (`private/crawl-stats.ts`) is rerun after every placing change.

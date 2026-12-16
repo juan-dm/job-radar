@@ -34,6 +34,8 @@ export type CrawlOptions = {
   budgetMs?: number;
   /** Crawl only this company (by slug), whether it's due or not. */
   onlySlug?: string;
+  /** Crawl every crawlable board, due or not (e.g. after a reader changed). */
+  all?: boolean;
   /** Where progress lines go (console.log in the script). */
   log?: (line: string) => void;
 };
@@ -158,10 +160,14 @@ export async function runCrawl(db: SupabaseClient, options: CrawlOptions): Promi
 
   try {
     const { companies, states } = await loadBoards(db);
-    const boards =
-      options.onlySlug !== undefined
-        ? companies.filter((company) => company.slug === options.onlySlug && isCrawlable(company, hasReader))
-        : dueBoards(companies, states, hasReader, Date.now());
+    let boards: Company[];
+    if (options.onlySlug !== undefined) {
+      boards = companies.filter((company) => company.slug === options.onlySlug && isCrawlable(company, hasReader));
+    } else if (options.all) {
+      boards = companies.filter((company) => isCrawlable(company, hasReader));
+    } else {
+      boards = dueBoards(companies, states, hasReader, Date.now());
+    }
     if (options.onlySlug !== undefined && boards.length === 0) {
       throw new Error(`no crawlable company with slug "${options.onlySlug}" (verified board on a system we read)`);
     }
