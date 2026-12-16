@@ -20,14 +20,7 @@
 import { loadEnvFile } from "node:process";
 import { createClient } from "@supabase/supabase-js";
 import { COMPANIES_CSV, readCompanies, type CompanyRow } from "../lib/company-csv";
-
-/** Reads a variable from the environment; stops with its name (never its value) if it's missing. */
-function requireEnv(name: string): string {
-  // trim(): tolerates "KEY= value" with a space after the equals sign.
-  const value = process.env[name]?.trim();
-  if (!value) throw new Error(`${name} is missing or empty in .env.local`);
-  return value;
-}
+import { requireEnv } from "../lib/env";
 
 /** A CSV row (all text) as a companies table row: real types, empty cells as null. */
 function toTableRow(row: CompanyRow) {

@@ -24,9 +24,12 @@ Source of truth for where the build is. Updated by `/wrap-up` at the end of ever
   - `check-boards` reads Teamtailor's RSS feed, so every system in the table can be checked. VMRay marked "board verified manually"; Personio's own row set to its board.
   - Early-career count by title only (`lib/early-career.ts`): 271 of 4,229 jobs in our countries (6.4%). DE 157, FR 62, GB 28, ES 15, NL 14.
   - Step 3 started: crawler design in decisions.md; `jobs`, `crawl_state` and `crawl_runs` tables applied. Access checked: the public key can't read descriptions or the two internal tables; the secret key reads and writes all three.
+  - Feed readers for all 8 systems (`lib/crawler/`), tested on cut-down real feeds; every job link must be http(s); `jobs.seniority` added.
+  - robots.txt read on every feed host. SmartRecruiters' API host blocks bots, so its 8 companies are out of the crawler and `check-boards` (decisions.md, what-broke.md). Scalable Capital and Ubisoft have no board on our other systems.
+  - Crawl logic (`diff.ts`, `due.ts`, `store.ts`, `crawl.ts`) and `npm run crawl`.
 
 ## Next action
-1. Step 3, in this order: one feed reader per system with tests → crawl logic (compare feed with stored jobs) and `npm run crawl` for the first full load → scheduled function on Vercel, deployed first without `SUPABASE_SECRET_KEY`; curl tests that `/api/crawl` can't be triggered; only then add the key (Production only, Sensitive) → `check-boards` reuses the readers → watch 3 days of runs.
+1. Step 3, in this order: first full load with `npm run crawl`, then the [Check] of unplaced jobs → scheduled function on Vercel, deployed first without `SUPABASE_SECRET_KEY`; curl tests that `/api/crawl` can't be triggered; only then add the key (Production only, Sensitive) → `check-boards` reuses the readers → watch 3 days of runs.
 2. Alongside: batch 2b (Spain top-up from EarlyCareers' list or levels.fyi; the VC boards had only 35 companies with a Spanish office), then more batches to 300–500 companies.
 
 ## Blocking

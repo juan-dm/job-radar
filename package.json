@@ -12,7 +12,8 @@
     "lint": "eslint",
     "test": "tsx --test \"tests/**/*.test.ts\"",
     "check-boards": "tsx scripts/check-boards.ts",
-    "load-companies": "tsx scripts/load-companies.ts"
+    "load-companies": "tsx scripts/load-companies.ts",
+    "crawl": "tsx scripts/crawl.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.109.0",

@@ -186,3 +186,19 @@ One entry per significant decision: what was decided, the options considered, an
   - `jobs.smartrecruiters.com` has no robots.txt, and `careers.smartrecruiters.com` redirects to it. But it serves HTML pages, not a feed.
   - Scalable Capital's careers pages link only to SmartRecruiters (`ScalableGmbH`). It has no board on our other 7 systems; Workable's `scalable` is a different US company.
   - Ubisoft's careers search runs on Algolia, a general search service, using keys built into its site's script. That isn't a published job feed. Its Workable account `ubisoft` has 0 jobs.
+
+### 2026-12-16: Crawl logic: compare, then write the differences
+- **Decision:** each board goes through read → compare → write. `lib/crawler/diff.ts` compares the full feed with every stored job of that company (open and closed) and returns new, changed, reopened and closed jobs; `lib/crawler/store.ts` writes them; `lib/crawler/crawl.ts` loops over the boards that `lib/crawler/due.ts` picks. `npm run crawl` runs it locally (`--company <slug>` for one board, `--minutes N` for a time budget).
+- **Options considered:** rewrite every job on every crawl (simple, but thousands of pointless writes a day); one Postgres function per board that does the whole write in a transaction; compare in TypeScript and write only the differences.
+- **Why:** comparing in TypeScript keeps the logic in tested, pure functions that are easy to read and change. A board's writes are several requests, not one transaction. If one fails halfway, the board isn't marked crawled, so it's read again later and the comparison starts from what really got stored: a second run settles it. A Postgres function would make it atomic, at the cost of SQL that's harder to test and explain.
+- **Details:**
+  - A job is compared column by column. Its description is compared by MD5, which is what Postgres stores in `description_hash`, so the crawler never downloads description text from the database.
+  - Timestamps are compared as moments (`+00:00` from Postgres equals `Z` from a reader); countries are sorted before comparing.
+  - A job ID that appears twice in one feed: the first copy is kept, the rest skipped and counted. Throwing would block the whole board every day.
+  - NUL characters are removed from text, since Postgres refuses them and one would fail a whole board's insert. A job whose title is empty after that is skipped.
+  - Due boards: verified, on a system with a reader, not read in 20 h, and not tried in the last 2 h (a failing board is retried about every 2 hours, not every run). Never-read boards first, then the oldest.
+  - Stored jobs are read in pages until an empty page, because Supabase returns at most 1,000 rows per request: a silently short read would make stored jobs look new.
+  - For systems whose list has no descriptions, the crawler fetches one for each job that should have one and doesn't. A failed fetch leaves it empty and is retried on the board's next crawl. No active system needs this since SmartRecruiters went out.
+  - Every run is logged in `crawl_runs`. An execution ID that's already logged does nothing, because the scheduler can deliver a run twice.
+  - Overlapping runs: a board is marked "attempted" before it's read, so a run that starts later skips it. That isn't a lock: two runs starting at the same moment can read the same boards. The harm is small (the second run's inserts hit the unique `(company_id, external_id)` rule, so that board fails for one run), and runs 30 minutes apart of about 4 minutes each shouldn't overlap.
+  - Description fetches (systems whose list has none) stop when the run's time budget is up, or after 5 failures in a row, so a system that's down or limiting us isn't asked again for every job. Jobs left without one are retried on the board's next crawl.
