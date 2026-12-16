@@ -14,13 +14,14 @@
  *
  * Needs NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY and
  * SUPABASE_SECRET_KEY in .env.local. The secret key skips Row Level
- * Security, so it is only ever used in scripts like this one, never in
- * the site, and never printed.
+ * Security, so it is only used by scripts like this one and the
+ * scheduled crawl, never in the site's pages, and never printed.
  */
 import { loadEnvFile } from "node:process";
 import { createClient } from "@supabase/supabase-js";
 import { COMPANIES_CSV, readCompanies, type CompanyRow } from "../lib/company-csv";
 import { requireEnv } from "../lib/env";
+import { createAdminClient } from "../lib/supabase-admin";
 
 /** A CSV row (all text) as a companies table row: real types, empty cells as null. */
 function toTableRow(row: CompanyRow) {
@@ -54,14 +55,13 @@ async function main() {
   loadEnvFile(".env.local");
   const url = requireEnv("NEXT_PUBLIC_SUPABASE_URL");
   const publishableKey = requireEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY");
-  const secretKey = requireEnv("SUPABASE_SECRET_KEY");
 
   const rows = readCompanies().map(toTableRow);
   // A script has no browser session to keep, so turn that off.
   const options = { auth: { persistSession: false, autoRefreshToken: false } };
 
   // 1. Write every row with the secret key.
-  const admin = createClient(url, secretKey, options);
+  const admin = createAdminClient();
   const { error } = await admin.from("companies").upsert(rows, { onConflict: "slug" });
   if (error) {
     throw new Error(`Load failed, nothing was saved: ${error.message}${error.details ? ` (${error.details})` : ""}`);

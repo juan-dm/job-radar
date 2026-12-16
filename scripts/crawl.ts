@@ -13,9 +13,8 @@
  */
 import { loadEnvFile } from "node:process";
 import { parseArgs } from "node:util";
-import { createClient } from "@supabase/supabase-js";
 import { runCrawl } from "../lib/crawler/crawl";
-import { requireEnv } from "../lib/env";
+import { createAdminClient } from "../lib/supabase-admin";
 
 async function main() {
   const { values } = parseArgs({
@@ -26,10 +25,7 @@ async function main() {
   if (minutes !== undefined && !(minutes > 0)) throw new Error(`--minutes must be a number above 0, not "${values.minutes}"`);
 
   loadEnvFile(".env.local");
-  const db = createClient(requireEnv("NEXT_PUBLIC_SUPABASE_URL"), requireEnv("SUPABASE_SECRET_KEY"), {
-    // A script has no browser session to keep, so turn that off.
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
+  const db = createAdminClient();
 
   const started = Date.now();
   const summary = await runCrawl(db, {
