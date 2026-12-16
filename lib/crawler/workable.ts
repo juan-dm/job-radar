@@ -2,9 +2,12 @@
  * Workable: https://apply.workable.com/api/v1/widget/accounts/<board>?details=true
  *
  * One request lists every job; `details=true` adds each description.
- * Each job's `locations` have a 2-letter country code; the job's own
- * country name is the fallback. Workable answers 429 Too Many Requests
- * when called too often, so fetch.ts keeps 5 s between its requests.
+ * A job offered in several places is listed once per place, each copy
+ * with the same shortcode and description, so the copies are merged into
+ * one job with every place. Each copy's `locations` have a 2-letter
+ * country code; the copy's own country name is the fallback. Workable
+ * answers 429 Too Many Requests when called too often, so fetch.ts keeps
+ * 5 s between its requests.
  */
 import { expectList, getOk, required, webUrl } from "./fetch";
 import { placeJob, type Place } from "./places";
@@ -31,25 +34,37 @@ type WorkableJob = {
   benefits?: string;
 };
 
+/** A copy's places: its `locations`, or else its own country and city. */
+function locationsOf(job: WorkableJob): WorkableLocation[] {
+  const locations = job.locations ?? [];
+  return locations.length > 0 ? locations : [{ country: job.country, city: job.city }];
+}
+
 /** Turns the account endpoint's answer into FeedJobs. Throws if it isn't one. */
 export function parseWorkable(body: unknown): FeedJob[] {
-  const jobs = expectList<WorkableJob>((body as { jobs?: unknown }).jobs, "jobs");
-  return jobs.map((job) => {
-    const locations = job.locations ?? [];
-    const places: Place[] =
-      locations.length > 0
-        ? locations.map((location) => ({ code: location.countryCode, country: location.country, text: location.city }))
-        : [{ country: job.country, text: job.city }];
+  const items = expectList<WorkableJob>((body as { jobs?: unknown }).jobs, "jobs");
+
+  // Group the copies of each job by shortcode, in the order they first appear.
+  const copiesByCode = new Map<string, WorkableJob[]>();
+  for (const item of items) {
+    const code = required(item.shortcode, "shortcode");
+    copiesByCode.set(code, [...(copiesByCode.get(code) ?? []), item]);
+  }
+
+  return [...copiesByCode].map(([code, copies]) => {
+    const job = copies[0]; // the copies differ only in their place
+    const locations = copies.flatMap(locationsOf);
+    const places: Place[] = locations.map((location) => ({
+      code: location.countryCode,
+      country: location.country,
+      text: location.city,
+    }));
     const sections = [job.description, job.requirements, job.benefits].map((html) => htmlToText(html ?? ""));
     return {
-      externalId: required(job.shortcode, "shortcode"),
+      externalId: code,
       title: required(job.title, "title"),
       url: webUrl(job.url ?? job.shortlink, "url"),
-      location: joinTexts(
-        locations.length > 0
-          ? locations.map((location) => joinTexts([location.city, location.country], ", "))
-          : [joinTexts([job.city, job.country], ", ")],
-      ),
+      location: joinTexts(locations.map((location) => joinTexts([location.city, location.country], ", "))),
       department: textOrNull(job.department),
       employmentType: textOrNull(job.employment_type),
       seniority: textOrNull(job.experience),

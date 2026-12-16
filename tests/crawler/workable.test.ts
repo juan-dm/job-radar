@@ -27,6 +27,27 @@ describe("parseWorkable", () => {
     assert.deepEqual(job.countries, ["NL"]);
     assert.equal(job.location, "Utrecht, Netherlands");
   });
+
+  test("a job listed once per place becomes one job with every place", () => {
+    // How Deblock's account lists one job offered in four countries.
+    const copy = (country: string, countryCode: string, city = "") => ({
+      shortcode: "394C743104",
+      title: "Finance Manager",
+      url: "https://apply.workable.com/j/394C743104",
+      description: "<p>Same text in every copy</p>",
+      country,
+      city,
+      locations: [{ country, countryCode, city }],
+    });
+    const jobs = parseWorkable({
+      jobs: [copy("Spain", "ES"), copy("Poland", "PL"), copy("France", "FR"), copy("United Kingdom", "GB", "London")],
+    });
+    assert.equal(jobs.length, 1);
+    assert.deepEqual(jobs[0].countries, ["GB", "ES", "FR"]);
+    assert.equal(jobs[0].elsewhere, true); // Poland
+    assert.equal(jobs[0].location, "Spain; Poland; France; London, United Kingdom");
+    assert.equal(jobs[0].description, "Same text in every copy");
+  });
 });
 
 describe("workable.listJobs", () => {
