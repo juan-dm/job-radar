@@ -23,10 +23,10 @@ Source of truth for where the build is. Updated by `/wrap-up` at the end of ever
   - `check-boards` reads Personio and Recruitee feeds too. Both are public (build plan check 2 done); a company can switch its Personio feed off (Getsafe, Greator, NVision).
   - `check-boards` reads Teamtailor's RSS feed, so every system in the table can be checked. VMRay marked "board verified manually"; Personio's own row set to its board.
   - Early-career count by title only (`lib/early-career.ts`): 271 of 4,229 jobs in our countries (6.4%). DE 157, FR 62, GB 28, ES 15, NL 14.
-  - Step 3 started: crawler design in decisions.md; `jobs`, `crawl_state` and `crawl_runs` tables as a migration.
+  - Step 3 started: crawler design in decisions.md; `jobs`, `crawl_state` and `crawl_runs` tables applied. Access checked: the public key can't read descriptions or the two internal tables; the secret key reads and writes all three.
 
 ## Next action
-1. Step 3, in this order: one feed reader per system with tests → crawl logic (compare feed with stored jobs) and `npm run crawl` for the first full load → scheduled function on Vercel (secret key: Production only, Sensitive) and a curl check that `/api/crawl` isn't public → `check-boards` reuses the readers → watch 3 days of runs.
+1. Step 3, in this order: one feed reader per system with tests → crawl logic (compare feed with stored jobs) and `npm run crawl` for the first full load → scheduled function on Vercel, deployed first without `SUPABASE_SECRET_KEY`; curl tests that `/api/crawl` can't be triggered; only then add the key (Production only, Sensitive) → `check-boards` reuses the readers → watch 3 days of runs.
 2. Alongside: batch 2b (Spain top-up from EarlyCareers' list or levels.fyi; the VC boards had only 35 companies with a Spanish office), then more batches to 300–500 companies.
 
 ## Blocking
