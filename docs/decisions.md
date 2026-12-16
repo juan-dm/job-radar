@@ -115,3 +115,16 @@ One entry per significant decision: what was decided, the options considered, an
   - 24 over 22: Node 22 reaches end of life on 30 April 2027, around when the site goes public. Node 24 is supported until 30 April 2028. The first pick was 22, switched to 24 the same day, before anything was pushed.
   - 24 over 26: 26 only became LTS in October 2026, so 24 has had longer for libraries to be tested on it.
   - Vercel builds with the latest version matching `engines`, so `">=24"` would build on 26.x while local runs 24. `"24.x"` keeps them the same, so "works on my machine" means "works on Vercel".
+
+### 2026-12-16: Batch 2 board IDs come from VC portfolio job boards
+- **Decision:** Batch 2 (113 companies) was taken from 9 VC portfolio job boards on Getro: HV Capital, Partech, Earlybird, Headline, HTGF, b2venture, Point Nine, Atomico and Peak. For each board: its sitemap, then each company's page (staff, founding year, offices), then 1–3 job pages. The original job link on a job page gives the system and board ID (`jobs.ashbyhq.com/<id>/…`). `source` is `vc:<board domain>`.
+- **Kept:** an office in ES, DE, FR or NL; at least 30 staff; a board on one of our 8 systems. German-only companies on Personio, Recruitee or Teamtailor needed 100+ staff. Dropped: companies already in batch 1, the VC firms themselves, and OneFit (it shares the Greenhouse board `usc` with its owner Urban Sports Club).
+- **Options considered:** board IDs from memory; guessing IDs from company names and testing them; VC job boards.
+- **Why:**
+  - A job link is evidence: the ID is copied from a live posting, not guessed.
+  - VC portfolios weight the list toward ES/DE/FR/NL startups, where batch 1 was GB-heavy.
+- **Limits we respected:**
+  - Getro's search API (`api.getro.com`) disallows all bots in its robots.txt, so we read the boards' public pages instead. Those allow bots, with a 1 s crawl delay.
+  - Consider boards (Balderton, Alven, XAnge) need a browser CSRF token, so they were skipped. JME (Airtable) and Breega (Teamtailor) render jobs in the browser only.
+- **Facts for the category rules:** staff count, founding year and HQ come from Wikidata when the company has an entry (44 of 113), otherwise from the VC board's company profile. Each row's notes say which (`facts: …`). Close calls are marked `category borderline` in notes; companies with both US and EU offices and no clear HQ are marked `hq unclear`.
+- **Known gap:** Spain. Only 35 companies across all 9 boards have a Spanish office. A Spain top-up (batch 2b) comes from another source.
