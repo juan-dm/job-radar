@@ -5,7 +5,7 @@
  * an offer's `locations` has a 2-letter country code; the offer's own
  * country code is the fallback.
  */
-import { boardSubdomain, expectList, getOk, required } from "./fetch";
+import { boardSubdomain, expectList, getOk, required, webUrl } from "./fetch";
 import { placeJob, type Place } from "./places";
 import { htmlToText, isoDate, joinTexts, textOrNull } from "./text";
 import type { FeedJob, Reader } from "./types";
@@ -44,7 +44,7 @@ export function parseRecruitee(body: unknown): FeedJob[] {
     return {
       externalId: required(offer.id, "id"),
       title: required(offer.title, "title"),
-      url: required(offer.careers_url, "careers_url"),
+      url: webUrl(offer.careers_url, "careers_url"),
       location: joinTexts(
         locations.length > 0
           ? locations.map((location) => joinTexts([location.city || location.name, location.country], ", "))

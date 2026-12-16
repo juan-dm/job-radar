@@ -6,7 +6,7 @@
  * an address with a country name ("Germany"). Jobs marked not listed
  * are hidden on the company's own page, so they're skipped here too.
  */
-import { expectList, getOk, required } from "./fetch";
+import { expectList, getOk, required, webUrl } from "./fetch";
 import { placeJob, type Place } from "./places";
 import { htmlToText, isoDate, joinTexts, textOrNull } from "./text";
 import type { FeedJob, Reader } from "./types";
@@ -37,7 +37,7 @@ export function parseAshby(body: unknown): FeedJob[] {
       return {
         externalId: required(job.id, "id"),
         title: required(job.title, "title"),
-        url: required(job.jobUrl, "url"),
+        url: webUrl(job.jobUrl, "url"),
         location: joinTexts(places.map((place) => place.location)),
         department: textOrNull(job.department) ?? textOrNull(job.team),
         employmentType: textOrNull(job.employmentType),

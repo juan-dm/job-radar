@@ -6,7 +6,7 @@
  * place, the employment type or the seniority in custom fields
  * ("metadata"), so those are read too.
  */
-import { expectList, getOk, required } from "./fetch";
+import { expectList, getOk, required, webUrl } from "./fetch";
 import { placeJob } from "./places";
 import { decodeEntities, htmlToText, isoDate, joinTexts, textOrNull } from "./text";
 import type { FeedJob, Reader } from "./types";
@@ -48,7 +48,7 @@ export function parseGreenhouse(body: unknown): FeedJob[] {
     return {
       externalId: required(job.id, "id"),
       title: required(job.title, "title"),
-      url: required(job.absolute_url, "url"),
+      url: webUrl(job.absolute_url, "url"),
       location: joinTexts(locations),
       department: joinTexts((job.departments ?? []).map((department) => department.name)),
       employmentType: fieldValues(job, /employment|commitment|contract type/i)[0] ?? null,

@@ -13,7 +13,7 @@
  * parseTeamtailor turns the jobs into FeedJobs for the crawler.
  */
 import { XMLParser } from "fast-xml-parser";
-import { boardSubdomain, getOk, required } from "./fetch";
+import { boardSubdomain, getOk, required, webUrl } from "./fetch";
 import { placeJob } from "./places";
 import { htmlToText, isoDate, joinTexts, textOrNull } from "./text";
 import type { FeedJob, Reader } from "./types";
@@ -89,7 +89,7 @@ export function parseTeamtailor(xml: string): FeedJob[] {
   return readTeamtailorFeed(xml).jobs.map((job) => ({
     externalId: required(job.id || job.url, "guid"),
     title: required(job.title, "title"),
-    url: required(job.url, "link"),
+    url: webUrl(job.url, "link"),
     location: joinTexts(job.places.map((place) => joinTexts([place.city || place.name, place.country], ", "))),
     department: textOrNull(job.department),
     employmentType: null,

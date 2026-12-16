@@ -14,7 +14,7 @@
  * parsePersonio turns them into FeedJobs for the crawler.
  */
 import { XMLParser } from "fast-xml-parser";
-import { boardSubdomain, getOk, required } from "./fetch";
+import { boardSubdomain, getOk, required, webUrl } from "./fetch";
 import { placeJob } from "./places";
 import { htmlToText, isoDate, joinTexts, textOrNull } from "./text";
 import type { FeedJob, Reader } from "./types";
@@ -96,10 +96,12 @@ export function readPersonioFeed(xml: string): PersonioPosition[] {
 export function parsePersonio(xml: string, boardId: string): FeedJob[] {
   return readPersonioFeed(xml).map((position) => {
     const id = required(position.id, "id");
+    // The feed's own link when it has one; otherwise the usual Personio address.
+    const url = position.applyUrl || `https://${boardSubdomain(boardId)}.jobs.personio.de/job/${encodeURIComponent(id)}`;
     return {
       externalId: id,
       title: required(position.title, "title"),
-      url: position.applyUrl || `https://${boardSubdomain(boardId)}.jobs.personio.de/job/${encodeURIComponent(id)}`,
+      url: webUrl(url, "link"),
       location: joinTexts(position.offices),
       department: textOrNull(position.department),
       employmentType: textOrNull(position.employmentType),

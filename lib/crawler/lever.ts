@@ -7,7 +7,7 @@
  * `country` is a code for the main location only; `allLocations` lists
  * every location as text, so both are read.
  */
-import { BoardNotFoundError, expectList, getOk, required } from "./fetch";
+import { BoardNotFoundError, expectList, getOk, required, webUrl } from "./fetch";
 import { placeJob } from "./places";
 import { htmlToText, isoDate, joinTexts, textOrNull } from "./text";
 import type { FeedJob, Reader } from "./types";
@@ -50,7 +50,7 @@ export function parseLever(body: unknown): FeedJob[] {
     return {
       externalId: required(posting.id, "id"),
       title: required(posting.text, "title"),
-      url: required(posting.hostedUrl, "url"),
+      url: webUrl(posting.hostedUrl, "url"),
       location: joinTexts(texts),
       department: textOrNull(posting.categories?.department) ?? textOrNull(posting.categories?.team),
       employmentType: textOrNull(posting.categories?.commitment),

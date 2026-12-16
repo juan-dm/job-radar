@@ -83,3 +83,13 @@ export function boardSubdomain(boardId: string): string {
   if (!/^[a-z0-9][a-z0-9-]*$/i.test(boardId)) throw new Error(`board ID "${boardId}" can't be part of a web address`);
   return boardId.toLowerCase();
 }
+
+/**
+ * A job's link must be a web address (http or https): the site will show
+ * it as an "Apply" button, so a "javascript:" link must never get through.
+ */
+export function webUrl(value: unknown, what: string): string {
+  const url = required(value, what);
+  if (!/^https?:\/\//i.test(url)) throw new Error(`unexpected response shape: a job's ${what} isn't a web address`);
+  return url;
+}

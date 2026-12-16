@@ -6,7 +6,7 @@
  * country name is the fallback. Workable answers 429 Too Many Requests
  * when called too often, so fetch.ts keeps 5 s between its requests.
  */
-import { expectList, getOk, required } from "./fetch";
+import { expectList, getOk, required, webUrl } from "./fetch";
 import { placeJob, type Place } from "./places";
 import { htmlToText, isoDate, joinTexts, textOrNull } from "./text";
 import type { FeedJob, Reader } from "./types";
@@ -44,7 +44,7 @@ export function parseWorkable(body: unknown): FeedJob[] {
     return {
       externalId: required(job.shortcode, "shortcode"),
       title: required(job.title, "title"),
-      url: required(job.url ?? job.shortlink, "url"),
+      url: webUrl(job.url ?? job.shortlink, "url"),
       location: joinTexts(
         locations.length > 0
           ? locations.map((location) => joinTexts([location.city, location.country], ", "))

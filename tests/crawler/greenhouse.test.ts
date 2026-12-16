@@ -37,6 +37,13 @@ describe("parseGreenhouse", () => {
   test("throws if the answer has no jobs list", () => {
     assert.throws(() => parseGreenhouse({ error: "x" }), /jobs is not a list/);
   });
+
+  test("a job whose link isn't a web address makes the whole list fail", () => {
+    assert.throws(
+      () => parseGreenhouse({ jobs: [{ id: 1, title: "X", absolute_url: "javascript:alert(1)" }] }),
+      /isn't a web address/,
+    );
+  });
 });
 
 describe("greenhouse.listJobs", () => {

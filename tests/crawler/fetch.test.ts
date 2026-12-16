@@ -2,7 +2,7 @@
 // No network: `get` is a stand-in that returns a ready-made response.
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { BoardNotFoundError, expectList, getOk, required } from "../../lib/crawler/fetch";
+import { BoardNotFoundError, expectList, getOk, required, webUrl } from "../../lib/crawler/fetch";
 
 const answer = (status: number) => async () => new Response("{}", { status });
 
@@ -29,5 +29,17 @@ describe("expectList and required", () => {
     assert.equal(required(" abc ", "id"), "abc");
     assert.throws(() => required("", "id"), /a job has no id/);
     assert.throws(() => required(undefined, "url"), /a job has no url/);
+  });
+});
+
+describe("webUrl", () => {
+  test("accepts http and https links", () => {
+    assert.equal(webUrl("https://jobs.lever.co/x/1", "url"), "https://jobs.lever.co/x/1");
+    assert.equal(webUrl("HTTP://example.com", "url"), "HTTP://example.com");
+  });
+  test("refuses other schemes and missing links", () => {
+    assert.throws(() => webUrl("javascript:alert(1)", "url"), /isn't a web address/);
+    assert.throws(() => webUrl("/jobs/1", "url"), /isn't a web address/);
+    assert.throws(() => webUrl("", "url"), /a job has no url/);
   });
 });
