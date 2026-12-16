@@ -3,7 +3,7 @@
 Source of truth for where the build is. Updated by `/wrap-up` at the end of every session.
 
 **Last updated:** 16 Dec 2026
-**Current step:** 2 (company list). Step 1 (setup) is done.
+**Current step:** 3 (crawler), with step 2's company batches running alongside. Step 1 is done; step 2 is not (173 of 300–500 companies).
 
 ## Done
 - Step 1, 20–21 Nov:
@@ -21,11 +21,13 @@ Source of truth for where the build is. Updated by `/wrap-up` at the end of ever
 - 16 Dec:
   - Batch 2: 113 companies from 9 VC portfolio job boards (see decisions.md). Table now 173 companies.
   - `check-boards` reads Personio and Recruitee feeds too. Both are public (build plan check 2 done); a company can switch its Personio feed off (Getsafe, Greator, NVision).
+  - `check-boards` reads Teamtailor's RSS feed, so every system in the table can be checked. VMRay marked "board verified manually"; Personio's own row set to its board.
+  - Early-career count by title only (`lib/early-career.ts`): 271 of 4,229 jobs in our countries (6.4%). DE 157, FR 62, GB 28, ES 15, NL 14.
+  - Step 3 started: crawler design in decisions.md; `jobs`, `crawl_state` and `crawl_runs` tables as a migration.
 
 ## Next action
-1. Batch 2b: Spain top-up from another source (EarlyCareers' list or levels.fyi); the VC boards had only 35 companies with a Spanish office.
-2. More batches until the table holds 300–500 companies (step 2's "done when").
-3. Later: Teamtailor's public RSS feed (`<board>.teamtailor.com/jobs.rss`) in `check-boards`.
+1. Step 3, in this order: one feed reader per system with tests → crawl logic (compare feed with stored jobs) and `npm run crawl` for the first full load → scheduled function on Vercel (secret key: Production only, Sensitive) and a curl check that `/api/crawl` isn't public → `check-boards` reuses the readers → watch 3 days of runs.
+2. Alongside: batch 2b (Spain top-up from EarlyCareers' list or levels.fyi; the VC boards had only 35 companies with a Spanish office), then more batches to 300–500 companies.
 
 ## Blocking
 - Nothing.
