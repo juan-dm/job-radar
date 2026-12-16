@@ -73,3 +73,13 @@ export function required(value: unknown, what: string): string {
   }
   return String(value).trim();
 }
+
+/**
+ * For systems that put the board ID in the web address itself
+ * (https://<board>.recruitee.com): the ID must be letters, digits and
+ * hyphens, or it could point the request at a different address.
+ */
+export function boardSubdomain(boardId: string): string {
+  if (!/^[a-z0-9][a-z0-9-]*$/i.test(boardId)) throw new Error(`board ID "${boardId}" can't be part of a web address`);
+  return boardId.toLowerCase();
+}

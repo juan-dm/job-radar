@@ -43,8 +43,9 @@ export type Reader = {
    */
   listJobs: (boardId: string, get: Get) => Promise<FeedJob[]>;
   /**
-   * For systems whose list leaves descriptions out: one job's description.
-   * The crawler calls it only for jobs it hasn't seen before.
+   * For systems whose list leaves descriptions out: one job's description
+   * (null if the posting has none). The crawler calls it only for jobs it
+   * hasn't seen before.
    */
-  fetchDescription?: (boardId: string, job: FeedJob, get: Get) => Promise<string>;
+  fetchDescription?: (boardId: string, job: FeedJob, get: Get) => Promise<string | null>;
 };

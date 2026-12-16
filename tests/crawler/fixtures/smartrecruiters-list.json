@@ -1,0 +1,67 @@
+{
+  "offset": 0,
+  "limit": 100,
+  "totalFound": 2,
+  "content": [
+    {
+      "id": "743999824530634",
+      "name": "Sales Development Representative F/H",
+      "company": {
+        "identifier": "Epsor",
+        "name": "Epsor"
+      },
+      "releasedDate": "2022-05-05T14:49:31.000Z",
+      "location": {
+        "city": "Paris",
+        "country": "fr",
+        "address": "2e Arrondissement",
+        "remote": false,
+        "hybrid": false,
+        "fullLocation": "Paris, , France"
+      },
+      "department": {},
+      "function": {
+        "id": "sales",
+        "label": "Sales"
+      },
+      "typeOfEmployment": {
+        "id": "permanent",
+        "label": "Full-time"
+      },
+      "experienceLevel": {
+        "id": "entry_level",
+        "label": "Entry Level"
+      }
+    },
+    {
+      "id": "743999824529179",
+      "name": "Sales Executive (inbound) F/H",
+      "company": {
+        "identifier": "Epsor",
+        "name": "Epsor"
+      },
+      "releasedDate": "2022-05-05T14:46:29.000Z",
+      "location": {
+        "city": "Paris",
+        "country": "fr",
+        "address": "2e Arrondissement",
+        "remote": false,
+        "hybrid": false,
+        "fullLocation": "Paris, , France"
+      },
+      "department": {},
+      "function": {
+        "id": "sales",
+        "label": "Sales"
+      },
+      "typeOfEmployment": {
+        "id": "permanent",
+        "label": "Full-time"
+      },
+      "experienceLevel": {
+        "id": "entry_level",
+        "label": "Entry Level"
+      }
+    }
+  ]
+}

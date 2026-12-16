@@ -1,0 +1,63 @@
+{
+  "jobs": [
+    {
+      "id": 4982651101,
+      "title": "Business Development Representative (German Speaker) (m/f/d)",
+      "absolute_url": "https://job-boards.eu.greenhouse.io/charles/jobs/4982651101",
+      "location": {
+        "name": "Berlin, hybrid"
+      },
+      "metadata": null,
+      "departments": [
+        {
+          "name": "Sales"
+        }
+      ],
+      "offices": [
+        {
+          "name": "Berlin",
+          "location": "Berlin"
+        }
+      ],
+      "first_published": "2026-09-22T07:39:25-04:00",
+      "updated_at": "2026-09-22T10:27:41-04:00",
+      "company_name": "charles",
+      "content": "&lt;h2&gt;Business Development Representative (m/w/d)&lt;/h2&gt;\n&lt;h4 class=&quot;detail-subtitle&quot;&gt;Permanent employee, Full-time · Berlin, hybrid&lt;/h4&gt;\n&lt;article class=&quot;detail-content-block detail-content-block-tasks&quot;&gt;\n&lt;h3&gt;THE IMPACT YOU WILL MAKE&lt;/h3&gt;\n&lt;p&gt;"
+    },
+    {
+      "id": 1000001,
+      "title": "Software Engineering Intern",
+      "absolute_url": "https://job-boards.greenhouse.io/example/jobs/1000001",
+      "location": {
+        "name": "Hybrid"
+      },
+      "metadata": [
+        {
+          "name": "Job Posting Location",
+          "value": [
+            "San Francisco, CA"
+          ]
+        },
+        {
+          "name": "Employment Type",
+          "value": "Intern"
+        },
+        {
+          "name": "Salary",
+          "value": {
+            "min": 1
+          }
+        }
+      ],
+      "departments": [],
+      "offices": [],
+      "first_published": null,
+      "updated_at": "2026-12-01T09:00:00-05:00",
+      "company_name": "Example",
+      "content": "&lt;p&gt;Made-up job &amp;amp; test.&lt;/p&gt;"
+    }
+  ],
+  "meta": {
+    "total": 2
+  }
+}

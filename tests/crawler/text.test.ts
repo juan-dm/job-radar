@@ -1,7 +1,7 @@
 // Tests for lib/crawler/text.ts. Run: npm test
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { decodeEntities, htmlToText, isoDate, textOrNull } from "../../lib/crawler/text";
+import { decodeEntities, htmlToText, isoDate, joinTexts, textOrNull } from "../../lib/crawler/text";
 
 describe("decodeEntities", () => {
   test("decodes named, numeric and accented escapes", () => {
@@ -65,5 +65,13 @@ describe("textOrNull", () => {
     assert.equal(textOrNull("  "), null);
     assert.equal(textOrNull(undefined), null);
     assert.equal(textOrNull({}), null);
+  });
+});
+
+describe("joinTexts", () => {
+  test("joins non-empty texts once each", () => {
+    assert.equal(joinTexts(["Berlin", " Munich ", "", null, "Berlin"]), "Berlin; Munich");
+    assert.equal(joinTexts([undefined, " "]), null);
+    assert.equal(joinTexts(["Berlin", "Germany"], ", "), "Berlin, Germany");
   });
 });

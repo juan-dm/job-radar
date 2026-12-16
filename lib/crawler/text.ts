@@ -88,3 +88,13 @@ export function textOrNull(value: unknown): string | null {
   const text = String(value).trim();
   return text === "" ? null : text;
 }
+
+/**
+ * Joins the non-empty texts once each: several locations become
+ * "Berlin; Munich", or with separator ", " a city and country become
+ * "Berlin, Germany". Null if there are none.
+ */
+export function joinTexts(parts: (string | null | undefined)[], separator = "; "): string | null {
+  const clean = [...new Set(parts.map((part) => (part ?? "").trim()).filter((part) => part !== ""))];
+  return clean.length > 0 ? clean.join(separator) : null;
+}

@@ -53,9 +53,3 @@ export function placeJob(places: Place[]): Placement {
 export function keepDescription(placement: Placement): boolean {
   return placement.countries.length > 0 || !placement.elsewhere;
 }
-
-/** Joins a job's location texts for display: "Berlin; Munich". Null if there are none. */
-export function joinLocations(parts: (string | null | undefined)[]): string | null {
-  const clean = [...new Set(parts.map((part) => (part ?? "").trim()).filter((part) => part !== ""))];
-  return clean.length > 0 ? clean.join("; ") : null;
-}

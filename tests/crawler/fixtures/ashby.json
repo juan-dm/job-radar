@@ -1,0 +1,37 @@
+{
+  "jobs": [
+    {
+      "id": "2fd49ff1-1efd-4e64-b06b-1b370345e2a6",
+      "title": "Customer Success Manager - Renewable Supply",
+      "department": "Business Operations",
+      "team": "Business Operations",
+      "employmentType": "FullTime",
+      "location": "Berlin HQ",
+      "secondaryLocations": [],
+      "publishedAt": "2026-10-09T11:17:42.483+00:00",
+      "isListed": true,
+      "isRemote": false,
+      "workplaceType": "OnSite",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "Germany",
+          "addressCountry": "Germany",
+          "addressLocality": "Berlin"
+        }
+      },
+      "jobUrl": "https://jobs.ashbyhq.com/trawa/2fd49ff1-1efd-4e64-b06b-1b370345e2a6",
+      "descriptionHtml": "<h1><strong>Customer Success Manager -</strong> Renewable Supply</h1><p style=\"min-height:1.5em\">Festanstellung · Vollzeit · Berlin (HQ)</p><p style=\"min-height:1.5em\"><br /></p><p style=\"min-height:1.5em\"><strong>Unsere Mission für dich</strong></p><p style=\"min-height:1.5em\">",
+      "descriptionPlain": "CUSTOMER SUCCESS MANAGER - RENEWABLE SUPPLY\n\nFestanstellung · Vollzeit · Berlin (HQ)\n\n\n\n\nUnsere Mission für dich\n\nDu willst nicht „nur“ Accounts betreuen, sondern echte Wirkung erzielen? Bei trawa ges"
+    },
+    {
+      "id": "made-up-unlisted",
+      "title": "Unlisted role",
+      "isListed": false,
+      "jobUrl": "https://jobs.ashbyhq.com/example/made-up-unlisted",
+      "location": "Berlin",
+      "secondaryLocations": [],
+      "descriptionHtml": "<p>hidden</p>"
+    }
+  ],
+  "apiVersion": "1"
+}

@@ -1,7 +1,7 @@
 // Tests for lib/crawler/places.ts. Run: npm test
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { joinLocations, keepDescription, placeJob } from "../../lib/crawler/places";
+import { keepDescription, placeJob } from "../../lib/crawler/places";
 
 describe("placeJob", () => {
   test("a country code decides first", () => {
@@ -31,12 +31,5 @@ describe("keepDescription", () => {
     assert.equal(keepDescription({ countries: ["FR"], elsewhere: true }), true);
     assert.equal(keepDescription({ countries: [], elsewhere: false }), true);
     assert.equal(keepDescription({ countries: [], elsewhere: true }), false);
-  });
-});
-
-describe("joinLocations", () => {
-  test("joins non-empty texts once each", () => {
-    assert.equal(joinLocations(["Berlin", " Munich ", "", null, "Berlin"]), "Berlin; Munich");
-    assert.equal(joinLocations([undefined, " "]), null);
   });
 });
