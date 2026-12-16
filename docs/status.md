@@ -29,9 +29,21 @@ Source of truth for where the build is. Updated by `/wrap-up` at the end of ever
   - Crawl logic (`diff.ts`, `due.ts`, `store.ts`, `crawl.ts`) and `npm run crawl`.
   - First full load: 142 boards, 0 failed, 10,161 jobs in 163 s. Open jobs in our countries: 4,042 (DE 1,734, GB 1,220, FR 815, ES 525, NL 319); 4,508 with a description. `jobs` is 23 MB of the free 500 MB. A second crawl of one board per system wrote nothing.
   - [Check] unplaced jobs: 563 kept a description without a country. Two fixes (what-broke.md): Workable jobs listed once per place are merged; Ashby's "European Union" no longer hides the text, and US states, "Dublin, IE" and big foreign cities count as elsewhere. After `npm run crawl -- --all`: 135 unplaced (mostly small German towns without a country), 4,067 jobs in our countries (DE 1,738, GB 1,228, FR 837, ES 545, NL 320), 4,105 with a description.
+  - Scheduled crawl (`app/api/crawl/route.ts`, `vercel.json`): Vercel Schedules calls it every 30 minutes, after a random 0–15 minute delay. Each run crawls the boards that are due and stops starting new ones after 4 minutes; the rest wait for the next run. The `schedule/v1beta` trigger should make it private, with no public URL (decisions.md). The secret-key client is made in one place (`lib/supabase-admin.ts`). Code review findings fixed.
+  - `/back-to-work` checks the crawl's health at the start of each session: four numbers from `crawl_runs`, `crawl_state` and `companies`.
+  - Pushed and deployed at 23:12 CET: Production deploy `dpl_CYcBmrpDvtpytLZf8iXh8u52RKim` is Ready, with no schedule error in the build log. Before the push: lint clean, build passes, 245 tests pass on Node 24.
+  - `SUPABASE_SECRET_KEY` is **not** on Vercel yet, as planned (Production has only the PostHog key and the two public Supabase values). Until it's added, every scheduled run stops at `createAdminClient()` before touching any data: Vercel's schedule history shows it as failed, and `crawl_runs` stays empty. That's expected.
 
 ## Next action
-1. Step 3, in this order: scheduled function on Vercel, deployed first without `SUPABASE_SECRET_KEY`; curl tests that `/api/crawl` can't be triggered; only then add the key (Production only, Sensitive) → `check-boards` reuses the readers → watch 3 days of runs.
+1. Step 3, in this order:
+   1. **Confirm the schedule in the Vercel dashboard** (project `job-radar`): the `crawl` schedule is listed, every 30 minutes, UTC. This settles the two [Check]s in decisions.md (`@vercel/schedules`):
+      - [Check] Schedules is enabled for the team. Its README says a deploy with `schedules` fails otherwise. Ours went Ready, so it looks fine, but the dashboard is the proof.
+      - [Check] Hobby accepts a run every 30 minutes (the old Cron Jobs allowed Hobby one a day). If it's refused or shown less often: run hourly, or daily (143 boards fit in one run), and come back to it before the list passes about 200 boards.
+   2. **curl tests** (the "No public trigger" [Check] in decisions.md): GET and POST to https://job-radar-beryl-three.vercel.app/api/crawl, each with and without fake `ce-*` headers. Each must be refused before it reaches our code: no 500, and nothing for `/api/crawl` in Vercel's runtime logs. Without the key, a run that did start would crash at once without touching data, which is why this test comes before the key. If any request starts a run: switch to a path target that checks a `CRON_SECRET` in the `Authorization` header.
+   3. **Add `SUPABASE_SECRET_KEY` on Vercel:** Production only, Sensitive. Then redeploy, because env var changes only reach new deployments.
+   4. **Watch 3 days of runs** with `/back-to-work`'s crawl-health check: `last_scheduled_run` under 1 hour old, and `failed_runs_24h` and `boards_not_read_26h` at 0. Step 3 is done when the crawl runs daily without you and closed jobs disappear within 24 h.
+
+   Also in step 3, while the runs are watched: `check-boards` reuses the crawler's readers.
 2. Alongside: batch 2b (Spain top-up from EarlyCareers' list or levels.fyi; the VC boards had only 35 companies with a Spanish office), then more batches to 300–500 companies.
 
 ## Blocking
