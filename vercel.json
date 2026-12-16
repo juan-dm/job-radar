@@ -1,0 +1,15 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "app/api/crawl/route.ts": {
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    }
+  },
+  "schedules": {
+    "crawl": {
+      "schedule": "*/30 * * * *",
+      "timezone": "UTC",
+      "function": "api/crawl"
+    }
+  }
+}
