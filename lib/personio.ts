@@ -10,6 +10,7 @@
 import { XMLParser } from "fast-xml-parser";
 
 export type PersonioPosition = {
+  title: string;
   // Main office first, then any additional offices.
   offices: string[];
   subcompany: string;
@@ -21,6 +22,7 @@ export type PersonioPosition = {
 // An empty element (e.g. <additionalOffices/>) comes back as "".
 type RawDescription = { name?: string; value?: string };
 type RawPosition = {
+  name?: string;
   office?: string[];
   additionalOffices?: { office?: string[] } | "";
   subcompany?: string;
@@ -66,6 +68,7 @@ export function readPersonioFeed(xml: string): PersonioPosition[] {
     const extra = position.additionalOffices === "" ? [] : (position.additionalOffices?.office ?? []);
     const sections = position.jobDescriptions === "" ? [] : (position.jobDescriptions?.jobDescription ?? []);
     return {
+      title: (position.name ?? "").trim(),
       offices: [...(position.office ?? []), ...extra].map((office) => office.trim()).filter((office) => office !== ""),
       subcompany: (position.subcompany ?? "").trim(),
       description: sections.map((section) => toPlainText(section.value ?? "")).join("\n"),

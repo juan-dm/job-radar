@@ -39,8 +39,11 @@ const FEED = `<?xml version="1.0" encoding="UTF-8"?>
 describe("readPersonioFeed", () => {
   const positions = readPersonioFeed(FEED);
 
-  test("reads every position", () => {
-    assert.equal(positions.length, 2);
+  test("reads every position with its title", () => {
+    assert.deepEqual(
+      positions.map((position) => position.title),
+      ["(Junior) Customer Support Agent", "Working Student Data"],
+    );
   });
   test("puts the main office first, then additional offices", () => {
     assert.deepEqual(positions[0].offices, ["München"]);
@@ -58,7 +61,7 @@ describe("readPersonioFeed", () => {
   });
   test("a feed with one position still gives a list", () => {
     const one = readPersonioFeed("<workzag-jobs><position><office>Paris</office></position></workzag-jobs>");
-    assert.deepEqual(one, [{ offices: ["Paris"], subcompany: "", description: "" }]);
+    assert.deepEqual(one, [{ title: "", offices: ["Paris"], subcompany: "", description: "" }]);
   });
   test("throws on something that isn't a Personio feed", () => {
     assert.throws(() => readPersonioFeed("<html><body>Not found</body></html>"), /unexpected response shape/);

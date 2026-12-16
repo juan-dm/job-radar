@@ -16,13 +16,16 @@
  * real board from a wrong ID. Those rows are listed for a manual check.
  *
  * A board must also be the company's own (lib/company-names.ts):
- * - Greenhouse, SmartRecruiters, Workable and Recruitee report a company
- *   name, which must equal ours after normalising.
+ * - Greenhouse, SmartRecruiters, Workable, Recruitee and Teamtailor report
+ *   a company name, which must equal ours after normalising.
  * - Lever and Ashby don't, so at least one job description must mention
  *   our company name. Personio only gives a legal entity ("ottonova
  *   Krankenversicherung AG - 9698"), so it's searched with the descriptions.
  * If not, the row isn't marked verified and is listed. When a mismatch
  * is fine (e.g. a rename), add "board name: <name>" to the row's notes.
+ * When the feed can't prove it at all (VMRay's names no company), and a
+ * person has checked the board, "board verified manually" in notes skips
+ * the ownership check for that row.
  *
  * When countries can't come from a feed (ats=unknown, 0 jobs, board not
  * found, or no jobs in our countries right now), the current value stays
@@ -41,6 +44,7 @@ import {
 } from "../lib/countries";
 import { mentionsCompany, sameCompany } from "../lib/company-names";
 import { readPersonioFeed, type PersonioPosition } from "../lib/personio";
+import { readTeamtailorFeed, type TeamtailorFeed, type TeamtailorJob } from "../lib/teamtailor";
 
 // Tells board owners who is calling and where to find out more.
 const USER_AGENT = "JobRadarBot/0.1 (+https://github.com/juan-dm/job-radar)";
@@ -336,11 +340,24 @@ const BOARDS: Record<string, Board> = {
       return orderCountries(found);
     },
   },
+  teamtailor: {
+    urls: (id) => [`https://${id}.teamtailor.com/jobs.rss`],
+    parse: readTeamtailorFeed,
+    countJobs: (body) => listOf((body as TeamtailorFeed).jobs).length,
+    // The feed's title is the company name.
+    identify: (body, ourNames) => byCompanyName([(body as TeamtailorFeed).company], ourNames),
+    // Each place has a country name ("France"); its city or name is the fallback.
+    findCountries: async (body, _id, where) => {
+      const found: Country[] = [];
+      for (const job of listOf<TeamtailorJob>((body as TeamtailorFeed).jobs)) {
+        for (const place of job.places) {
+          found.push(...(place.country ? countriesInText(place.country) : countriesInFreeText(place.city || place.name, where)));
+        }
+      }
+      return orderCountries(found);
+    },
+  },
 };
-
-// Allowed in the database, but not read yet. Teamtailor career sites have
-// a public RSS feed (<board>.teamtailor.com/jobs.rss); adding it is a later step.
-const NOT_CHECKABLE_YET = new Set(["teamtailor"]);
 
 // ---------- Checking one board ----------
 
@@ -351,7 +368,16 @@ type Result =
   | { status: "not_found" }
   | { status: "error"; message: string };
 
-async function checkBoard(system: string, board: Board, id: string, ourNames: string[]): Promise<Result> {
+// ownerChecked: a person has confirmed the board is the company's, so
+// the ownership check is skipped (see "board verified manually" below).
+// Keep it rare: a wrong board ID with this flag would never be caught.
+async function checkBoard(
+  system: string,
+  board: Board,
+  id: string,
+  ourNames: string[],
+  ownerChecked: boolean,
+): Promise<Result> {
   try {
     const safeId = encodeURIComponent(id);
     for (const url of board.urls(safeId)) {
@@ -362,7 +388,7 @@ async function checkBoard(system: string, board: Board, id: string, ourNames: st
       const jobCount = board.countJobs(body);
       if (jobCount === 0) return { status: "zero_jobs", jobCount };
       const identity = board.identify(body, ourNames);
-      if (!identity.matches) return { status: "name_mismatch", jobCount, boardSays: identity.boardSays };
+      if (!identity.matches && !ownerChecked) return { status: "name_mismatch", jobCount, boardSays: identity.boardSays };
       return { status: "ok", jobCount, countries: await board.findCountries(body, safeId, `${system}/${id}`) };
     }
     return { status: "not_found" };
@@ -391,6 +417,7 @@ function markGuessed(row: Row, guessed: boolean) {
 // ---------- Names a board may use for this company ----------
 
 const BOARD_NAME = "board name:";
+const VERIFIED_MANUALLY = "board verified manually";
 
 /** Our name, plus any "board name: X" accepted by hand in notes (e.g. after a rename). */
 function acceptedNames(row: Row): string[] {
@@ -398,6 +425,11 @@ function acceptedNames(row: Row): string[] {
     .filter((part) => part.toLowerCase().startsWith(BOARD_NAME))
     .map((part) => part.slice(BOARD_NAME.length).trim());
   return [row.name, ...extra];
+}
+
+/** True if notes say a person confirmed the board, e.g. "board verified manually: live job link". */
+function checkedByHand(row: Row): boolean {
+  return noteParts(row).some((part) => part.toLowerCase().startsWith(VERIFIED_MANUALLY));
 }
 
 // ---------- Main ----------
@@ -421,7 +453,6 @@ async function main() {
   const countryChanges: string[] = [];
   const noLocalJobs: Row[] = [];
   const unknownAts: Row[] = [];
-  const notCheckable: Row[] = [];
   let skippedRecent = 0;
   const started = Date.now();
 
@@ -429,11 +460,6 @@ async function main() {
     if (row.ats === "unknown") {
       markGuessed(row, true);
       unknownAts.push(row);
-      continue;
-    }
-    if (NOT_CHECKABLE_YET.has(row.ats)) {
-      markGuessed(row, true);
-      notCheckable.push(row);
       continue;
     }
     const board = BOARDS[row.ats];
@@ -448,7 +474,8 @@ async function main() {
       continue;
     }
 
-    const result = await checkBoard(row.ats, board, row.ats_board_id, acceptedNames(row));
+    const byHand = checkedByHand(row);
+    const result = await checkBoard(row.ats, board, row.ats_board_id, acceptedNames(row), byHand);
     counts[result.status]++;
     const where = `${row.ats}/${row.ats_board_id}`;
 
@@ -491,7 +518,10 @@ async function main() {
       problems.push(`${row.name}: ${where} failed (${result.message}). Row left unchanged; rerun later.`);
     }
 
-    const details = result.status === "ok" ? ` ${result.jobCount} jobs, ${result.countries.join("|") || "none of our countries"}` : "";
+    const details =
+      result.status === "ok"
+        ? ` ${result.jobCount} jobs, ${result.countries.join("|") || "none of our countries"}${byHand ? " (owner checked by hand)" : ""}`
+        : "";
     console.log(`${result.status.padEnd(9)} ${row.name} (${where})${details}`);
     save();
   }
@@ -525,11 +555,6 @@ async function main() {
 
   console.log(`\nUnsupported job-board system (ats=unknown): ${unknownAts.length} of ${rows.length} companies`);
   for (const row of unknownAts) console.log(`  - ${row.name} (${row.category})`);
-
-  if (notCheckable.length > 0) {
-    console.log(`\nSkipped, feed not read yet (Teamtailor): ${notCheckable.length}`);
-    for (const row of notCheckable) console.log(`  - ${row.name} (${row.ats})`);
-  }
 
   console.log(`\nCountries still guessed: ${rows.filter(isGuessed).length} of ${rows.length} companies`);
 

@@ -144,4 +144,13 @@ One entry per significant decision: what was decided, the options considered, an
   - A Personio feed can have empty descriptions and a bare subcompany ("GmbH"). VMRay's feed never names the company, so its board can't pass the ownership check and stays unverified.
   - Personio offices are often small towns (Thermondo lists installer towns such as Kassel and Ulm) that `lib/countries.ts` doesn't know, so they give no country. The crawler (step 3) needs a better way to place locations.
   - The ownership check by whole-word mention is weak for names that are ordinary words ("Enter"). Enter's board (`baupal-gmbh`, subcompany "baupal GmbH") was checked by hand: its jobs describe Enter's heat-pump and solar business.
-- **Teamtailor:** career sites have a public RSS feed (`<board>.teamtailor.com/jobs.rss`). Adding it is a later, separate change.
+- **Teamtailor:** career sites have a public RSS feed (`<board>.teamtailor.com/jobs.rss`). Added later the same day; see the next entry.
+
+### 2026-12-16: Teamtailor via its RSS feed, and "board verified manually"
+- **Decision:** `check-boards` reads Teamtailor from `https://<board>.teamtailor.com/jobs.rss` (`lib/teamtailor.ts`). The channel title is the company name (strict name check), and each job's `tt:country` gives the country. Every system the `companies` table allows can now be checked, so the "not checkable yet" path is gone.
+- **Decision:** a row whose notes contain `board verified manually` skips the ownership check: job count and countries are still read from the feed. Used for VMRay, whose Personio feed has no descriptions and only "GmbH" / "Inc." as subcompany, while its board ID came from a live VMRay job link.
+- **Options considered:** for Teamtailor, its REST API or the public RSS feed. For VMRay, leave it unverified, accept a fake board name like "GmbH", or a note that says a person checked it.
+- **Why:**
+  - RSS needs no key, is allowed by Teamtailor's robots.txt, and carries the company name and countries we need.
+  - A fake board name would accept any board whose text says "GmbH". The note says plainly what happened, and the reason sits next to it in notes. It should stay rare: only when the feed can't prove ownership and the ID came from a live job link.
+- **Noted for step 4:** Teamtailor career sites send `Content-Signal: ai-train=no, ai-input=yes` in robots.txt: their text may be given to an AI as input but not used to train one. Extraction is input, so it fits.
