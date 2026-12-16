@@ -14,6 +14,8 @@ import {
 
 // Each case: a location text and the countries we expect from it.
 const TEXT_CASES: [string, Country[]][] = [
+  ["London, New York", ["GB"]], // a US state name doesn't hide the UK
+  ["Anywhere in France, Belgium, Spain", ["ES", "FR"]],
   // Real Greenhouse texts (Monzo, Datadog boards, 13 Dec 2026).
   ["Cardiff, London or Remote (UK)", ["GB"]],
   ["Barcelona; Cardiff, London or Remote (UK)", ["GB", "ES"]],
@@ -105,6 +107,13 @@ const ELSEWHERE_CASES: [string, boolean][] = [
   ["Paris, France; New York, NY", true], // one part is elsewhere
   ["Istanbul, Turkey", true], // Node's own name is "Türkiye"
   ["Dubai, UAE", true],
+  ["San Francisco, California", true], // a US state by name
+  ["Seattle, Washington", true],
+  ["Remote - Texas", true],
+  ["Dublin, IE", true], // another country's code after a comma
+  ["Zürich, CH", true],
+  ["Tokyo", true], // a big tech city outside our countries
+  ["Dublin", true],
   // Not clearly elsewhere: ours, vague, or a city Node can't name.
   ["Berlin", false],
   ["London, United Kingdom", false],
@@ -113,7 +122,10 @@ const ELSEWHERE_CASES: [string, boolean][] = [
   ["Belfast, Northern Ireland", false], // part of the UK
   ["Remote (Europe)", false],
   ["EMEA", false],
-  ["Dublin", false],
+  ["Braunschweig", false], // a city in no list: unplaced, not elsewhere
+  ["Berlin, AI Lab", false], // "AI" (Anguilla) doesn't end the part
+  ["Angers, Maine-et-Loire", false], // Maine, the US state, is left out on purpose
+  ["Paris, FR", false],
   ["", false],
 ];
 

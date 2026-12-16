@@ -15,8 +15,10 @@ import {
 /**
  * One place a job is offered in. Feeds give a country code ("DE"), a
  * country name ("Germany"), free text ("Berlin, hybrid"), or a mix.
- * The most exact one present decides: a code we recognise, then the
- * country name, then the text.
+ * The most exact one that says something decides: a code we recognise,
+ * then the country name, then the text. A country name that places
+ * nothing (Ashby gives "European Union" for "Berlin / London / Remote")
+ * leaves the decision to the text.
  */
 export type Place = { code?: string | null; country?: string | null; text?: string | null };
 
@@ -35,11 +37,19 @@ export function placeJob(places: Place[]): Placement {
       countries.push(ours);
     } else if (isOtherCountryCode(code)) {
       elsewhere = true;
-    } else if (country || text) {
-      // No code, or one we don't recognise ("EU"): read the words instead.
-      const words = (country || text) as string;
-      countries.push(...countriesInText(words));
-      if (elsewhereInText(words)) elsewhere = true;
+    } else {
+      // No code, or one we don't recognise ("EU"): read the words instead,
+      // the country name first, then the text if the name placed nothing.
+      for (const words of [country, text]) {
+        if (!words) continue;
+        const found = countriesInText(words);
+        const away = elsewhereInText(words);
+        if (found.length > 0 || away) {
+          countries.push(...found);
+          if (away) elsewhere = true;
+          break;
+        }
+      }
     }
   }
   return { countries: orderCountries(countries), elsewhere };
