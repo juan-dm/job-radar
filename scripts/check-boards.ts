@@ -43,8 +43,8 @@ import {
   type Country,
 } from "../lib/countries";
 import { mentionsCompany, sameCompany } from "../lib/company-names";
-import { readPersonioFeed, type PersonioPosition } from "../lib/personio";
-import { readTeamtailorFeed, type TeamtailorFeed, type TeamtailorJob } from "../lib/teamtailor";
+import { readPersonioFeed, type PersonioPosition } from "../lib/crawler/personio";
+import { readTeamtailorFeed, type TeamtailorFeed, type TeamtailorJob } from "../lib/crawler/teamtailor";
 
 // Tells board owners who is calling and where to find out more.
 const USER_AGENT = "JobRadarBot/0.1 (+https://github.com/juan-dm/job-radar)";
@@ -341,6 +341,8 @@ const BOARDS: Record<string, Board> = {
     },
   },
   teamtailor: {
+    // The feed's first page only: job count and countries stop at 100 jobs.
+    // Enough to check the board exists and is the company's own.
     urls: (id) => [`https://${id}.teamtailor.com/jobs.rss`],
     parse: readTeamtailorFeed,
     countJobs: (body) => listOf((body as TeamtailorFeed).jobs).length,

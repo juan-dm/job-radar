@@ -134,7 +134,7 @@ One entry per significant decision: what was decided, the options considered, an
 - **Decision:** `check-boards` now checks Personio and Recruitee boards like the others: job count, countries, ownership. Teamtailor is still skipped.
   - **Recruitee:** `https://<board>.recruitee.com/api/offers/` (JSON). Each offer has `company_name`, which must equal ours, and a 2-letter country code per location.
   - **Personio:** `https://<board>.jobs.personio.de/xml` (XML; `.com` serves the same board). There's no country field, only office city names ("München"), matched by `lib/countries.ts`. There's no clean company name either: `subcompany` is a legal entity ("ottonova Krankenversicherung AG - 9698"), so ownership works as for Lever and Ashby: our name must appear as a whole word in a job's subcompany or description.
-  - XML is read with `fast-xml-parser` in `lib/personio.ts`, tested in `tests/personio.test.ts`.
+  - XML is read with `fast-xml-parser` in `lib/personio.ts`, tested in `tests/personio.test.ts` (both moved to `lib/crawler/` and `tests/crawler/` on 16 Dec 2026, when the crawler started using them).
 - **Options considered:** reading the XML with regular expressions; a parser library (`fast-xml-parser`, `xml2js`).
 - **Why:** Regular expressions break on CDATA sections and escaped characters, and a parser is the standard way. `fast-xml-parser` is MIT-licensed and widely used (the AWS SDK depends on it), with 6 small dependencies from the same maintainers; `xml2js` is older and slower.
 - **Build plan check 2, result (16 Dec 2026):** both feeds are public, with no login or key.
@@ -148,7 +148,7 @@ One entry per significant decision: what was decided, the options considered, an
 - **Teamtailor:** career sites have a public RSS feed (`<board>.teamtailor.com/jobs.rss`). Added later the same day; see the next entry.
 
 ### 2026-12-16: Teamtailor via its RSS feed, and "board verified manually"
-- **Decision:** `check-boards` reads Teamtailor from `https://<board>.teamtailor.com/jobs.rss` (`lib/teamtailor.ts`). The channel title is the company name (strict name check), and each job's `tt:country` gives the country. Every system the `companies` table allows can now be checked, so the "not checkable yet" path is gone.
+- **Decision:** `check-boards` reads Teamtailor from `https://<board>.teamtailor.com/jobs.rss` (`lib/teamtailor.ts`, now `lib/crawler/teamtailor.ts`). The channel title is the company name (strict name check), and each job's `tt:country` gives the country. Every system the `companies` table allows can now be checked, so the "not checkable yet" path is gone.
 - **Decision:** a row whose notes contain `board verified manually` skips the ownership check: job count and countries are still read from the feed. Used for VMRay, whose Personio feed has no descriptions and only "GmbH" / "Inc." as subcompany, while its board ID came from a live VMRay job link.
 - **Options considered:** for Teamtailor, its REST API or the public RSS feed. For VMRay, leave it unverified, accept a fake board name like "GmbH", or a note that says a person checked it.
 - **Why:**
