@@ -2,7 +2,7 @@
 
 Source of truth for where the build is. Updated by `/wrap-up` at the end of every session.
 
-**Last updated:** 15 Dec 2026
+**Last updated:** 16 Dec 2026
 **Current step:** 2 (company list). Step 1 (setup) is done.
 
 ## Done
@@ -18,11 +18,14 @@ Source of truth for where the build is. Updated by `/wrap-up` at the end of ever
   - `npm run check-boards` reads each board's public feed: job count, countries from job locations, and a check that the board belongs to the company.
   - `npm run load-companies` upserts the CSV into Supabase: 60 rows, and the public key reads 60.
   - Project on Node 24 LTS, locally and on Vercel. Build, lint and 69 tests pass; Vercel deploy green.
+- 16 Dec:
+  - Batch 2: 113 companies from 9 VC portfolio job boards (see decisions.md). Table now 173 companies.
+  - `check-boards` reads Personio and Recruitee feeds too. Both are public (build plan check 2 done); a company can switch its Personio feed off (Getsafe, Greator, NVision).
 
 ## Next action
-1. Batch 2: about 120 companies, weighted to Spain, Germany, France and the Netherlands (batch 1 has GB on 42 of 60 companies, NL on only 22). Board IDs come from the job links on VC portfolio job boards (Point Nine, Atomico and similar), not from memory.
-2. Run `check-boards`, read the unmatched-locations list, then `load-companies`.
-3. More batches until the table holds 300–500 companies (step 2's "done when").
+1. Batch 2b: Spain top-up from another source (EarlyCareers' list or levels.fyi); the VC boards had only 35 companies with a Spanish office.
+2. More batches until the table holds 300–500 companies (step 2's "done when").
+3. Later: Teamtailor's public RSS feed (`<board>.teamtailor.com/jobs.rss`) in `check-boards`.
 
 ## Blocking
 - Nothing.
@@ -30,4 +33,3 @@ Source of truth for where the build is. Updated by `/wrap-up` at the end of ever
 ## Before step 6
 - Buy the domain.
 - Check search volumes for Germany, France and the Netherlands.
-- Confirm the Personio and Recruitee job feeds are public.
