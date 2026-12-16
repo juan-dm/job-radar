@@ -3,7 +3,14 @@
 // framework to install; tsx lets it run TypeScript directly.
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { countriesInText, countryFromCode, orderCountries, type Country } from "../lib/countries";
+import {
+  countriesInText,
+  countryFromCode,
+  elsewhereInText,
+  isOtherCountryCode,
+  orderCountries,
+  type Country,
+} from "../lib/countries";
 
 // Each case: a location text and the countries we expect from it.
 const TEXT_CASES: [string, Country[]][] = [
@@ -83,5 +90,49 @@ describe("countryFromCode", () => {
 describe("orderCountries", () => {
   test("uses the fixed order GB, ES, DE, FR, NL and drops repeats", () => {
     assert.deepEqual(orderCountries(["NL", "GB", "FR", "GB"]), ["GB", "FR", "NL"]);
+  });
+});
+
+// Each case: a location text, and whether it's clearly outside our countries.
+const ELSEWHERE_CASES: [string, boolean][] = [
+  ["Zurich, Switzerland", true],
+  ["Dublin, Ireland", true],
+  ["São Paulo, Brazil", true],
+  ["Polen", true], // German for Poland
+  ["Suisse", true], // French for Switzerland
+  ["Remote - US", true],
+  ["Austin, TX", true],
+  ["Paris, France; New York, NY", true], // one part is elsewhere
+  ["Istanbul, Turkey", true], // Node's own name is "Türkiye"
+  ["Dubai, UAE", true],
+  // Not clearly elsewhere: ours, vague, or a city Node can't name.
+  ["Berlin", false],
+  ["London, United Kingdom", false],
+  ["Amsterdam, Netherlands", false],
+  ["Tenerife, Canary Islands", false], // part of Spain
+  ["Belfast, Northern Ireland", false], // part of the UK
+  ["Remote (Europe)", false],
+  ["EMEA", false],
+  ["Dublin", false],
+  ["", false],
+];
+
+describe("elsewhereInText", () => {
+  for (const [text, expected] of ELSEWHERE_CASES) {
+    test(`"${text}" → ${expected}`, () => {
+      assert.equal(elsewhereInText(text), expected);
+    });
+  }
+});
+
+describe("isOtherCountryCode", () => {
+  test("is true for other countries' codes, any case", () => {
+    assert.equal(isOtherCountryCode("US"), true);
+    assert.equal(isOtherCountryCode(" ch "), true);
+  });
+  test("is false for ours, their old codes, groups and nonsense", () => {
+    for (const code of ["DE", "UK", "DD", "FX", "IC", "EU", "ZZ", "QQ", "", undefined]) {
+      assert.equal(isOtherCountryCode(code), false, String(code));
+    }
   });
 });

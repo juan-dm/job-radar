@@ -115,6 +115,7 @@ One entry per significant decision: what was decided, the options considered, an
   - 24 over 22: Node 22 reaches end of life on 30 April 2027, around when the site goes public. Node 24 is supported until 30 April 2028. The first pick was 22, switched to 24 the same day, before anything was pushed.
   - 24 over 26: 26 only became LTS in October 2026, so 24 has had longer for libraries to be tested on it.
   - Vercel builds with the latest version matching `engines`, so `">=24"` would build on 26.x while local runs 24. `"24.x"` keeps them the same, so "works on my machine" means "works on Vercel".
+- **Added 16 Dec 2026:** `npm test` needs Node 24 too. Its pattern `"tests/**/*.test.ts"` is quoted so that Node's test runner expands it (the shell's `*` can't reach `tests/crawler/`), and Node 20 can't. Run `nvm use` first.
 
 ### 2026-12-16: Batch 2 board IDs come from VC portfolio job boards
 - **Decision:** Batch 2 (113 companies) was taken from 9 VC portfolio job boards on Getro: HV Capital, Partech, Earlybird, Headline, HTGF, b2venture, Point Nine, Atomico and Peak. For each board: its sitemap, then each company's page (staff, founding year, offices), then 1–3 job pages. The original job link on a job page gives the system and board ID (`jobs.ashbyhq.com/<id>/…`). `source` is `vc:<board domain>`.

@@ -1,7 +1,7 @@
 /**
  * The five countries Job Radar covers, and helpers that find them in
- * job-board location data. Used by scripts/check-boards.ts, and later
- * by the crawler (step 3) for each job's location.
+ * job-board location data. Used by scripts/check-boards.ts and by the
+ * crawler (lib/crawler/places.ts) for each job's location.
  */
 
 export const COUNTRIES = ["GB", "ES", "DE", "FR", "NL"] as const;
@@ -102,4 +102,79 @@ export function countriesInText(text: string): Country[] {
     }
   }
   return orderCountries(found);
+}
+
+
+// ---------- Places outside our countries ----------
+// The crawler stores a job's description only when the job is in one of
+// our countries or can't be placed at all ("Remote", "EMEA"). These
+// helpers spot jobs that are clearly somewhere else.
+
+// Codes Node gives a name to that aren't other countries: groups (EU,
+// Eurozone, United Nations, Outlying Oceania), test codes (XA, XB, and
+// ZZ "Unknown Region"), and parts of Spain with their own code (IC Canary
+// Islands, EA Ceuta and Melilla).
+const NOT_OTHER_COUNTRIES = new Set(["EU", "EZ", "UN", "QO", "XA", "XB", "ZZ", "IC", "EA"]);
+const LANGUAGES = ["en", "de", "fr", "es", "nl"];
+
+/** Every 2-letter region code Node knows a name for, minus ours, their aliases and the codes above. */
+function otherCountryCodes(): string[] {
+  const english = new Intl.DisplayNames(["en"], { type: "region", fallback: "none" });
+  const ourNames = new Set(COUNTRIES.map((code) => english.of(code)));
+  const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  const codes: string[] = [];
+  for (const first of letters) {
+    for (const second of letters) {
+      const code = first + second;
+      const name = english.of(code);
+      // Old codes for our countries have the same name: DD (East Germany) is
+      // "Germany", FX is "France", UK is "United Kingdom".
+      if (name === undefined || ourNames.has(name) || NOT_OTHER_COUNTRIES.has(code)) continue;
+      codes.push(code);
+    }
+  }
+  return codes;
+}
+
+const OTHER_CODES = new Set(otherCountryCodes());
+
+/** True if a 2-letter code is a real country other than ours, e.g. "US" or "ch". */
+export function isOtherCountryCode(code: string | null | undefined): boolean {
+  return OTHER_CODES.has((code ?? "").trim().toUpperCase());
+}
+
+// The names of those countries in our five languages, normalised, e.g.
+// "switzerland", "schweiz", "suisse", "suiza", "zwitserland". They come
+// from the country data built into Node, which changes now and then
+// (newer versions say "Türkiye", not "Turkey"), so common older or short
+// names are added by hand.
+const EXTRA_NAMES = ["turkey", "czech republic", "ivory coast", "uae", "macedonia", "swaziland", "burma"];
+const OTHER_NAMES = (() => {
+  const names = new Set<string>(EXTRA_NAMES);
+  for (const language of LANGUAGES) {
+    const display = new Intl.DisplayNames([language], { type: "region", fallback: "none" });
+    for (const code of OTHER_CODES) {
+      const name = display.of(code);
+      if (name) names.add(normalise(name));
+    }
+  }
+  return [...names];
+})();
+// Names can contain characters that mean something in a regular
+// expression ("Bosnia & Herzegovina", "St. Lucia"), so they're escaped.
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const OTHER_NAME_PATTERN = new RegExp(`\\b(${OTHER_NAMES.map(escape).join("|")})\\b`);
+
+/**
+ * True if a free-text location names a place outside our countries:
+ * another country ("Zurich, Switzerland", "Polen"), or the US or Canada
+ * ("Remote - US", "Austin, TX"). Places Node can't name, like most
+ * cities ("Dublin"), give false: the job is then treated as unplaced.
+ */
+export function elsewhereInText(text: string): boolean {
+  return text.split(PART_SEPARATOR).some((part) => {
+    // "Northern Ireland" is in the UK: remove it so "ireland" doesn't match.
+    const clean = normalise(part).replace(/\bnorthern ireland\b/g, "");
+    return NORTH_AMERICA_WORD.test(clean) || NORTH_AMERICA_CODE.test(part) || OTHER_NAME_PATTERN.test(clean);
+  });
 }
