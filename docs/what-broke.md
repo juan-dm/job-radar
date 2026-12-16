@@ -80,3 +80,9 @@ One entry per real failure: what happened, the cause, the fix, and what changed 
 - **Cause:** Ashby gives "European Union" as the address country of remote-friendly jobs. `placeJob` read the country name before the text and stopped there, even though "European Union" places nothing.
 - **Fix:** a country name that places nothing (neither one of ours nor clearly elsewhere) leaves the decision to the job's text.
 - **Prevention:** Tests now cover a vague country name with a clear text. The [Check] query (`private/crawl-stats.ts`) is rerun after every placing change.
+
+### 2026-12-16: `vercel link --yes` writes its own `.env.local` (near miss)
+- **What happened:** Reading the `crawl` schedule needed the Vercel CLI's `schedules` command, which the installed CLI (59.10) doesn't have, so the latest (69.4) ran through `npx`. Its commands need a linked project. `vercel link --yes --project job-radar` linked it and then, without asking, created a `.env.local` holding a fresh `VERCEL_OIDC_TOKEN`. It ran in a scratch folder, so the repo's `.env.local` wasn't touched.
+- **Cause:** Newer CLIs fetch an OIDC token into `.env.local` as part of linking, and `--yes` skips every question. Run in the repo, it would have written to the `.env.local` that holds our keys (we didn't test whether it overwrites the file or adds to it). `SUPABASE_SECRET_KEY` isn't on Vercel, so `vercel env pull` couldn't bring it back.
+- **Fix:** Nothing to undo. The link was made from a scratch folder on purpose, because the CLI's habit of pulling env files was suspected beforehand.
+- **Prevention:** Run `vercel link` and `vercel env pull` only from a scratch folder outside the repo, then run the other CLI commands (`schedules`, `logs`, `env ls`) from there. Never run them in the repo without first copying `.env.local` somewhere safe.
