@@ -56,3 +56,9 @@ One entry per real failure: what happened, the cause, the fix, and what changed 
 - **Prevention:**
   - `engines` makes npm warn (`EBADENGINE`) on the wrong Node version, and `nvm use` in the repo picks the right one.
   - On Vercel, `engines.node` overrides the project setting, so a range like `>=24` would build on the newest Node (26.x today). `24.x` keeps local and Vercel on the same version.
+
+### 2026-12-16: Called a VC job-board API before reading its robots.txt
+- **What happened:** While sourcing batch 2, one request went to Getro's search API (`api.getro.com`) before its robots.txt was read. That robots.txt says `Disallow: /` for all bots.
+- **Cause:** The robots check was done for the job-board pages, not for the separate API host behind them.
+- **Fix:** Stopped using the API after that one call. Everything else came from the boards' public pages (sitemap, company and job pages), which allow bots with a 1 s delay.
+- **Prevention:** Read robots.txt for every host before the first request to it, including API hosts behind a page. The batch-2 sourcing script (a one-off kept outside the repo) checks each board's robots.txt before fetching. `check-boards` only calls job-board APIs that are published for public use.
