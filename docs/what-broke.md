@@ -62,3 +62,9 @@ One entry per real failure: what happened, the cause, the fix, and what changed 
 - **Cause:** The robots check was done for the job-board pages, not for the separate API host behind them.
 - **Fix:** Stopped using the API after that one call. Everything else came from the boards' public pages (sitemap, company and job pages), which allow bots with a 1 s delay.
 - **Prevention:** Read robots.txt for every host before the first request to it, including API hosts behind a page. The batch-2 sourcing script (a one-off kept outside the repo) checks each board's robots.txt before fetching. `check-boards` only calls job-board APIs that are published for public use.
+
+### 2026-12-16: SmartRecruiters' API turned out to block bots in robots.txt
+- **What happened:** Before the first full crawl, robots.txt was read on every feed host. `api.smartrecruiters.com/robots.txt` says `Disallow: /` for every bot except LinkedInBot. `check-boards`, the early-career count script and the reader tests against live boards had already called it many times since 13 Dec.
+- **Cause:** The prevention rule from the Getro entry above was applied to new hosts only. Job-board APIs published for public use were assumed to welcome bots, so their robots.txt was never read. A published API and a robots.txt that blocks bots can both be true.
+- **Fix:** SmartRecruiters is out of the crawler and of `check-boards` (`BLOCKED_BY_ROBOTS` in `lib/crawler/readers.ts`). Its reader stays in the code, unused. 8 companies are affected, including Scalable Capital and Ubisoft (45 of 271 early-career titles in the 16 Dec count).
+- **Prevention:** A system joins `READERS` only after its feed host's robots.txt has been read. Every host and its result is listed in `decisions.md` ("robots.txt on every feed host; SmartRecruiters out"). Per-company hosts (`<board>.recruitee.com`, `<board>.jobs.personio.de`, `<board>.teamtailor.com`) were checked on one board each.

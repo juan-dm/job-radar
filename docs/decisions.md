@@ -168,3 +168,21 @@ One entry per significant decision: what was decided, the options considered, an
 - **Closing a job:** only after a fully successful fetch of its board. A failed fetch closes nothing. A board that suddenly returns zero jobs must do it twice in a row (`crawl_state.empty_crawls`) before its jobs close. Accepted cost: when a whole board goes empty, its jobs close after about 40 hours instead of 24.
 - **Descriptions:** stored for jobs in our 5 countries and for jobs whose location can't be placed (empty, "Remote", "EMEA"). Jobs clearly elsewhere (a feed country code outside our 5, another country's name, or a US state code like "Austin, TX") keep title, link and location but no description, to stay inside Supabase's free database size. **[Check]** after the first full load: how many jobs couldn't be placed (`countries = '{}' and description is not null`).
 - **Who can read what:** the public key can read every `jobs` column except `description` and `description_hash`, since the site links to the company's own posting. So the site must name its columns: `select *` on `jobs` is refused. `crawl_state` and `crawl_runs` are internal: no policy and no grant, so only the secret key reads them.
+
+### 2026-12-16: robots.txt on every feed host; SmartRecruiters out
+- **Decision:** the crawler reads only feeds whose host's robots.txt lets our bot in. SmartRecruiters' API host doesn't, so its 8 companies are out of the crawler and `check-boards` until that changes. Its reader stays in the code.
+- **Options considered:** treat SmartRecruiters' published Posting API as permission despite robots.txt; read its HTML career pages on `jobs.smartrecruiters.com` (no robots.txt there) instead; leave the 8 companies out.
+- **Why:** robots.txt is the site's own statement of what bots may do, and "the crawler respects robots.txt" is a rule we can explain and check. Reading the HTML pages would get the same data the API host refuses, and would break the "public feeds and APIs only" rule. Cost: 8 companies, about 720 jobs, and 45 of 271 early-career titles (Scalable Capital 29, Ubisoft 8).
+- **What each host says** (read 16 Dec 2026):
+  - `boards-api.greenhouse.io`: allowed (only `/embed/` is blocked).
+  - `api.lever.co`, `api.eu.lever.co`: allowed, `Crawl-delay: 1`, which our 1 s gap between requests already meets.
+  - `api.ashbyhq.com`: robots.txt answers 401. The robots standard (RFC 9309) treats a 4xx answer as "no rules", so allowed.
+  - `apply.workable.com`: allowed.
+  - `<board>.recruitee.com`: allowed (only `/v/` is blocked).
+  - `<board>.jobs.personio.de`: allowed.
+  - `<board>.teamtailor.com`: allowed (`/jobs.rss` isn't blocked).
+  - `api.smartrecruiters.com`: **blocked** for every bot except LinkedInBot.
+- **Looked for other routes (not built):**
+  - `jobs.smartrecruiters.com` has no robots.txt, and `careers.smartrecruiters.com` redirects to it. But it serves HTML pages, not a feed.
+  - Scalable Capital's careers pages link only to SmartRecruiters (`ScalableGmbH`). It has no board on our other 7 systems; Workable's `scalable` is a different US company.
+  - Ubisoft's careers search runs on Algolia, a general search service, using keys built into its site's script. That isn't a published job feed. Its Workable account `ubisoft` has 0 jobs.

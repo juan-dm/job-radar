@@ -31,9 +31,12 @@
  * found, or no jobs in our countries right now), the current value stays
  * and notes gets "countries guessed".
  *
- * Boards verified in the last 24 h are skipped.
+ * Boards verified in the last 24 h are skipped. So are systems whose
+ * robots.txt keeps our bot out (BLOCKED_BY_ROBOTS in lib/crawler/readers.ts):
+ * their rows are left as they are and listed.
  */
 import { setTimeout as sleep } from "node:timers/promises";
+import { BLOCKED_BY_ROBOTS } from "../lib/crawler/readers";
 import { COMPANIES_CSV, readCompanies, writeCompanies, type CompanyRow } from "../lib/company-csv";
 import {
   COUNTRIES,
@@ -455,6 +458,7 @@ async function main() {
   const countryChanges: string[] = [];
   const noLocalJobs: Row[] = [];
   const unknownAts: Row[] = [];
+  const blocked: Row[] = [];
   let skippedRecent = 0;
   const started = Date.now();
 
@@ -462,6 +466,10 @@ async function main() {
     if (row.ats === "unknown") {
       markGuessed(row, true);
       unknownAts.push(row);
+      continue;
+    }
+    if (Object.hasOwn(BLOCKED_BY_ROBOTS, row.ats)) {
+      blocked.push(row);
       continue;
     }
     const board = BOARDS[row.ats];
@@ -555,6 +563,10 @@ async function main() {
     for (const row of noLocalJobs) console.log(`  - ${row.name}`);
   }
 
+  if (blocked.length > 0) {
+    console.log(`\nNot checked, robots.txt keeps our bot out (${blocked.length}):`);
+    for (const row of blocked) console.log(`  - ${row.name} (${row.ats}: ${BLOCKED_BY_ROBOTS[row.ats]})`);
+  }
   console.log(`\nUnsupported job-board system (ats=unknown): ${unknownAts.length} of ${rows.length} companies`);
   for (const row of unknownAts) console.log(`  - ${row.name} (${row.category})`);
 
