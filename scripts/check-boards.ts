@@ -16,10 +16,11 @@
  * real board from a wrong ID. Those rows are listed for a manual check.
  *
  * A board must also be the company's own (lib/company-names.ts):
- * - Greenhouse, SmartRecruiters, Workable report a company name, which
- *   must equal ours after normalising.
+ * - Greenhouse, SmartRecruiters, Workable and Recruitee report a company
+ *   name, which must equal ours after normalising.
  * - Lever and Ashby don't, so at least one job description must mention
- *   our company name.
+ *   our company name. Personio only gives a legal entity ("ottonova
+ *   Krankenversicherung AG - 9698"), so it's searched with the descriptions.
  * If not, the row isn't marked verified and is listed. When a mismatch
  * is fine (e.g. a rename), add "board name: <name>" to the row's notes.
  *
@@ -39,6 +40,7 @@ import {
   type Country,
 } from "../lib/countries";
 import { mentionsCompany, sameCompany } from "../lib/company-names";
+import { readPersonioFeed, type PersonioPosition } from "../lib/personio";
 
 // Tells board owners who is calling and where to find out more.
 const USER_AGENT = "JobRadarBot/0.1 (+https://github.com/juan-dm/job-radar)";
@@ -126,6 +128,7 @@ type LeverPosting = {
 type AshbyPlace = { location?: string; address?: { postalAddress?: { addressCountry?: string } } };
 type AshbyJob = AshbyPlace & { secondaryLocations?: AshbyPlace[]; descriptionPlain?: string };
 type WorkableJob = { country?: string; locations?: { countryCode?: string }[] };
+type RecruiteeOffer = { company_name?: string; country_code?: string; locations?: { country_code?: string }[] };
 
 // Whether the board is the company's own, and what the board said,
 // for the report.
@@ -147,7 +150,10 @@ function byDescriptions(descriptions: string[], ourNames: string[]): Identity {
 type Board = {
   // Public URLs that list a board's jobs, tried in order until one isn't a 404.
   urls: (id: string) => string[];
-  // Reads the number of open jobs out of the JSON answer.
+  // Turns the answer's text into data. Most systems send JSON, so that's
+  // the default; Personio sends XML.
+  parse?: (text: string) => unknown;
+  // Reads the number of open jobs out of the answer.
   countJobs: (body: unknown) => number;
   // Checks the board is the company's own, from the same JSON answer.
   identify: (body: unknown, ourNames: string[]) => Identity;
@@ -284,11 +290,57 @@ const BOARDS: Record<string, Board> = {
       return found;
     },
   },
+  recruitee: {
+    // Lists published offers only.
+    urls: (id) => [`https://${id}.recruitee.com/api/offers/`],
+    countJobs: (body) => listOf((body as { offers?: unknown }).offers).length,
+    // Every offer carries company_name.
+    identify: (body, ourNames) =>
+      byCompanyName(
+        listOf<RecruiteeOffer>((body as { offers?: unknown }).offers).map((offer) => offer.company_name ?? ""),
+        ourNames,
+      ),
+    // Each of an offer's locations has a 2-letter country_code; the
+    // offer's own country_code is the fallback.
+    findCountries: async (body) => {
+      const found: Country[] = [];
+      for (const offer of listOf<RecruiteeOffer>((body as { offers?: unknown }).offers)) {
+        const codes = (offer.locations ?? []).map((location) => location.country_code);
+        for (const code of codes.length > 0 ? codes : [offer.country_code]) {
+          const country = countryFromCode(code);
+          if (country) found.push(country);
+        }
+      }
+      return orderCountries(found);
+    },
+  },
+  personio: {
+    // .de and .com serve the same board, so one address is enough. A
+    // company can switch its feed off: then it's 404, though its careers
+    // page still works (Getsafe, 16 Dec 2026).
+    urls: (id) => [`https://${id}.jobs.personio.de/xml`],
+    parse: readPersonioFeed,
+    countJobs: (body) => listOf(body).length,
+    // No clean company name: search the legal entity and the descriptions.
+    identify: (body, ourNames) =>
+      byDescriptions(
+        listOf<PersonioPosition>(body).map((position) => `${position.subcompany}\n${position.description}`),
+        ourNames,
+      ),
+    // Offices are city names in the local language ("München", "Köln").
+    findCountries: async (body, _id, where) => {
+      const found: Country[] = [];
+      for (const position of listOf<PersonioPosition>(body)) {
+        for (const office of position.offices) found.push(...countriesInFreeText(office, where));
+      }
+      return orderCountries(found);
+    },
+  },
 };
 
-// Allowed in the database, but their public feeds aren't confirmed yet
-// (build plan, check 2). Skipped until then.
-const NOT_CHECKABLE_YET = new Set(["personio", "recruitee", "teamtailor"]);
+// Allowed in the database, but not read yet. Teamtailor career sites have
+// a public RSS feed (<board>.teamtailor.com/jobs.rss); adding it is a later step.
+const NOT_CHECKABLE_YET = new Set(["teamtailor"]);
 
 // ---------- Checking one board ----------
 
@@ -306,7 +358,7 @@ async function checkBoard(system: string, board: Board, id: string, ourNames: st
       const res = await politeFetch(system, url);
       if (res.status === 404) continue;
       if (!res.ok) return { status: "error", message: `HTTP ${res.status}` };
-      const body: unknown = await res.json();
+      const body: unknown = board.parse ? board.parse(await res.text()) : await res.json();
       const jobCount = board.countJobs(body);
       if (jobCount === 0) return { status: "zero_jobs", jobCount };
       const identity = board.identify(body, ourNames);
@@ -475,7 +527,7 @@ async function main() {
   for (const row of unknownAts) console.log(`  - ${row.name} (${row.category})`);
 
   if (notCheckable.length > 0) {
-    console.log(`\nSkipped, feed not confirmed yet (Personio/Recruitee/Teamtailor): ${notCheckable.length}`);
+    console.log(`\nSkipped, feed not read yet (Teamtailor): ${notCheckable.length}`);
     for (const row of notCheckable) console.log(`  - ${row.name} (${row.ats})`);
   }
 

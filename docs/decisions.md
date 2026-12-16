@@ -128,3 +128,20 @@ One entry per significant decision: what was decided, the options considered, an
   - Consider boards (Balderton, Alven, XAnge) need a browser CSRF token, so they were skipped. JME (Airtable) and Breega (Teamtailor) render jobs in the browser only.
 - **Facts for the category rules:** staff count, founding year and HQ come from Wikidata when the company has an entry (44 of 113), otherwise from the VC board's company profile. Each row's notes say which (`facts: …`). Close calls are marked `category borderline` in notes; companies with both US and EU offices and no clear HQ are marked `hq unclear`.
 - **Known gap:** Spain. Only 35 companies across all 9 boards have a Spanish office. A Spain top-up (batch 2b) comes from another source.
+
+### 2026-12-16: check-boards reads Personio and Recruitee feeds
+- **Decision:** `check-boards` now checks Personio and Recruitee boards like the others: job count, countries, ownership. Teamtailor is still skipped.
+  - **Recruitee:** `https://<board>.recruitee.com/api/offers/` (JSON). Each offer has `company_name`, which must equal ours, and a 2-letter country code per location.
+  - **Personio:** `https://<board>.jobs.personio.de/xml` (XML; `.com` serves the same board). There's no country field, only office city names ("München"), matched by `lib/countries.ts`. There's no clean company name either: `subcompany` is a legal entity ("ottonova Krankenversicherung AG - 9698"), so ownership works as for Lever and Ashby: our name must appear as a whole word in a job's subcompany or description.
+  - XML is read with `fast-xml-parser` in `lib/personio.ts`, tested in `tests/personio.test.ts`.
+- **Options considered:** reading the XML with regular expressions; a parser library (`fast-xml-parser`, `xml2js`).
+- **Why:** Regular expressions break on CDATA sections and escaped characters, and a parser is the standard way. `fast-xml-parser` is MIT-licensed and widely used (the AWS SDK depends on it), with 6 small dependencies from the same maintainers; `xml2js` is older and slower.
+- **Build plan check 2, result (16 Dec 2026):** both feeds are public, with no login or key.
+  - Recruitee: 3 of 3 boards answered (Qualifyze, Upslide, Container xChange).
+  - Personio: 21 of 24 boards answered. Getsafe, Greator and NVision answer 404 on the feed while their careers pages work: a company can switch the feed off.
+  - The check was done on German and French companies; no Dutch company in our sources uses Recruitee. The feed is the same API for every company.
+- **Known weaknesses:**
+  - A Personio feed can have empty descriptions and a bare subcompany ("GmbH"). VMRay's feed never names the company, so its board can't pass the ownership check and stays unverified.
+  - Personio offices are often small towns (Thermondo lists installer towns such as Kassel and Ulm) that `lib/countries.ts` doesn't know, so they give no country. The crawler (step 3) needs a better way to place locations.
+  - The ownership check by whole-word mention is weak for names that are ordinary words ("Enter"). Enter's board (`baupal-gmbh`, subcompany "baupal GmbH") was checked by hand: its jobs describe Enter's heat-pump and solar business.
+- **Teamtailor:** career sites have a public RSS feed (`<board>.teamtailor.com/jobs.rss`). Adding it is a later, separate change.
