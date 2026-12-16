@@ -9,6 +9,7 @@
     "crawl": {
       "schedule": "*/30 * * * *",
       "timezone": "UTC",
+      "jitter": 15,
       "function": "api/crawl"
     }
   }

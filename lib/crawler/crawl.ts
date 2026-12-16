@@ -1,8 +1,8 @@
 /**
  * One crawl run: picks the boards that are due, and for each one reads
  * the feed, compares it with the stored jobs and writes the differences.
- * Used by `npm run crawl` (scripts/crawl.ts) and, later, by the scheduled
- * function on Vercel.
+ * Used by `npm run crawl` (scripts/crawl.ts) and by the scheduled
+ * function on Vercel (app/api/crawl/route.ts).
  *
  * A board that fails (feed error, database error) is recorded in
  * crawl_state and skipped; the run goes on with the next board. Its jobs

@@ -1,9 +1,9 @@
 /**
  * The scheduled crawl. Vercel Schedules calls this every 30 minutes
  * (vercel.json, schedule "crawl"). Each call crawls the boards that are
- * due (not read in the last 20 hours, see lib/crawler/due.ts), so every
- * board is read about once a day. `npm run crawl` runs the same code
- * from your own machine.
+ * due: not read in the last 20 hours, and not tried in the last 2 hours
+ * (lib/crawler/due.ts). So every board is read about once a day.
+ * `npm run crawl` runs the same code from your own machine.
  *
  * Private: the `schedule/v1beta` trigger in vercel.json means only
  * Vercel's scheduler can call this function; it has no public URL.
