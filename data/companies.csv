@@ -39,7 +39,7 @@ Glovo,glovo,https://jobs.glovoapp.com,scale_up,ES,unknown,,,,claude-batch-1,ATS 
 Doctolib,doctolib,https://careers.doctolib.com,scale_up,DE|FR|NL,ashby,doctolib,2026-12-15T19:50:10.779Z,122,claude-batch-1,
 Trade Republic,trade-republic,https://traderepublic.com/careers,fintech,GB|DE|FR,greenhouse,traderepublicbank,2026-12-15T19:50:11.706Z,36,claude-batch-1,
 Wayve,wayve,https://wayve.ai/careers,ai_startup,GB|DE,ashby,wayve,2026-12-15T19:50:12.760Z,141,claude-batch-1,
-Personio,personio,https://www.personio.com/about-personio/careers,scale_up,DE|ES,unknown,,,,claude-batch-1,ATS not identified yet (probably its own Personio board); countries guessed
+Personio,personio,https://www.personio.com/about-personio/careers,scale_up,GB|ES|DE|NL,personio,personio,2026-12-16T18:29:48.150Z,68,claude-batch-1,"board from a live job link on jobs.b2venture.vc, 16 Dec 2026"
 Deliveroo,deliveroo,https://careers.deliveroo.co.uk,scale_up,GB|DE|FR,greenhouse,deliveroo,2026-12-15T19:50:13.736Z,186,claude-batch-1,
 Mollie,mollie,https://www.mollie.com/careers,fintech,ES|DE|FR|NL,ashby,mollie,2026-12-15T19:50:14.613Z,44,claude-batch-1,
 Typeform,typeform,https://www.typeform.com/careers,scale_up,GB|ES|DE|NL,greenhouse,typeform,2026-12-15T19:50:15.716Z,6,claude-batch-1,
@@ -72,7 +72,7 @@ Enter,enter,https://enter.de,scale_up,DE,personio,baupal-gmbh,2026-12-16T18:07:3
 Amenitiz,amenitiz,https://amenitiz.com,scale_up,ES|FR,ashby,amenitiz,2026-12-16T18:02:51.602Z,28,vc:jobs.pointnine.com,facts: VC board profile
 Shippeo,shippeo,https://shippeo.com,scale_up,FR,smartrecruiters,Shippeo,2026-12-16T18:02:57.555Z,5,vc:portfoliojobs.partechpartners.com,facts: VC board profile
 Agicap,agicap,https://agicap.com,scale_up,ES|DE|FR,lever,agicap,2026-12-16T18:02:59.897Z,23,vc:portfoliojobs.partechpartners.com,"facts: Wikidata Q124861597; category borderline: treasury software, not counted as a financial service"
-Flanks,flanks,https://flanks.io,fintech,ES,teamtailor,flanks,,,vc:jobs.earlybird.com,facts: VC board profile; countries guessed
+Flanks,flanks,https://flanks.io,fintech,ES,teamtailor,flanks,2026-12-16T18:29:49.124Z,1,vc:jobs.earlybird.com,facts: VC board profile
 Quibim,quibim,https://quibim.com,ai_startup,ES,personio,quibim,2026-12-16T18:07:34.961Z,2,vc:portfoliojobs.partechpartners.com,facts: Wikidata Q131886741
 CyberVadis,cybervadis,https://cybervadis.com,other,DE|FR,smartrecruiters,CyberVadis,2026-12-16T18:03:05.001Z,9,vc:portfoliojobs.partechpartners.com,facts: Wikidata Q141107400
 Novicap,novicap,https://novicap.com,fintech,GB|ES|NL,personio,novicap,2026-12-16T18:07:35.891Z,6,vc:portfoliojobs.partechpartners.com,facts: VC board profile
@@ -91,10 +91,10 @@ Ore Energy,ore-energy,https://oreenergy.com,other,NL,personio,ore-energy,2026-12
 Algolia,algolia,https://algolia.com,scale_up,GB|DE|FR|NL,greenhouse,algolia,2026-12-16T18:03:18.054Z,21,vc:jobs.pointnine.com,facts: Wikidata Q17150241
 Homa Games,homa-games,https://homagames.com,scale_up,GB|ES|FR,workable,homa-games,2026-12-16T18:05:24.236Z,19,vc:jobs.headline.com,facts: VC board profile; board name: Homa
 Pennylane,pennylane,https://pennylane.com,scale_up,GB|ES|DE|FR,ashby,pennylane,2026-12-16T18:03:20.158Z,211,vc:portfoliojobs.partechpartners.com,"facts: Wikidata Q118396792; category borderline: accounting software, not counted as a financial service"
-Skello,skello,https://skello.io,scale_up,FR,teamtailor,skello,,,vc:portfoliojobs.partechpartners.com,facts: Wikidata Q139926780; countries guessed
+Skello,skello,https://skello.io,scale_up,ES|FR,teamtailor,skello,2026-12-16T18:29:50.216Z,36,vc:portfoliojobs.partechpartners.com,facts: Wikidata Q139926780
 Upsun,upsun,https://upsun.com,scale_up,GB|ES|DE|FR,greenhouse,platformsh,2026-12-16T18:05:25.152Z,7,vc:portfoliojobs.partechpartners.com,facts: Wikidata Q56309413; formerly Platform.sh
 Nabla,nabla,https://nabla.com,ai_startup,FR,ashby,nabla,2026-12-16T18:03:22.071Z,9,vc:jobs.hvcapital.com,facts: VC board profile
-PlayPlay,playplay,https://playplay.com,scale_up,FR,teamtailor,playplay,,,vc:jobs.pointnine.com,facts: VC board profile; countries guessed
+PlayPlay,playplay,https://playplay.com,scale_up,FR,teamtailor,playplay,2026-12-16T18:29:51.133Z,6,vc:jobs.pointnine.com,facts: VC board profile
 Upslide,upslide,https://upslide.net,scale_up,GB|FR,recruitee,upslide,2026-12-16T18:07:37.890Z,7,vc:portfoliojobs.partechpartners.com,facts: VC board profile
 Odaseva,odaseva,https://odaseva.com,scale_up,FR,lever,odaseva,2026-12-16T18:03:24.023Z,14,vc:portfoliojobs.partechpartners.com,facts: VC board profile; hq unclear: US and EU offices
 Maze,maze,https://maze.co,us_eu_office,GB|ES|NL,ashby,mazedesign,2026-12-16T18:03:24.061Z,7,vc:portfoliojobs.partechpartners.com,facts: VC board profile
@@ -106,8 +106,8 @@ Deblock,deblock,https://deblock.com,fintech,GB|ES|FR,workable,deblock,2026-12-16
 Seven Senders,seven-senders,https://sevensenders.com,other,DE,smartrecruiters,SevenSenders,2026-12-16T18:03:41.161Z,16,vc:jobs.b2venture.vc,facts: VC board profile
 ubitricity,ubitricity,https://ubitricity.com,other,DE|NL,personio,ubitricity-gmbh,2026-12-16T18:07:38.938Z,5,vc:jobs.earlybird.com,facts: Wikidata Q113699692
 Userlane,userlane,https://userlane.com,other,GB|DE,personio,userlane,2026-12-16T18:07:39.873Z,3,vc:startupjobs.htgf.de,facts: VC board profile
-Damae Medical,damae-medical,https://damae-medical.com,other,FR,teamtailor,damaemedical,,,vc:portfoliojobs.partechpartners.com,facts: VC board profile; countries guessed
-Neoplants,neoplants,https://neoplants.co,other,FR,teamtailor,neoplants,,,vc:portfoliojobs.partechpartners.com,facts: Wikidata Q117786969; countries guessed
+Damae Medical,damae-medical,https://damae-medical.com,other,DE|FR,teamtailor,damaemedical,2026-12-16T18:29:52.105Z,3,vc:portfoliojobs.partechpartners.com,facts: VC board profile
+Neoplants,neoplants,https://neoplants.co,other,FR,teamtailor,neoplants,2026-12-16T18:29:53.113Z,5,vc:portfoliojobs.partechpartners.com,facts: Wikidata Q117786969
 Bioptimus,bioptimus,https://bioptimus.com,ai_startup,FR,greenhouse,bioptimus8,2026-12-16T18:03:42.213Z,2,vc:jobs.headline.com,facts: VC board profile
 DeepL,deepl,https://deepl.com,ai_startup,GB|DE|NL,ashby,DeepL,2026-12-16T18:03:43.231Z,6,vc:careers.atomico.com+jobs.b2venture.vc,facts: Wikidata Q43968444
 Atolls,atolls,https://atolls.com,scale_up,ES|DE,greenhouse,atolls,2026-12-16T18:03:44.184Z,6,vc:jobs.hvcapital.com,facts: VC board profile
@@ -150,7 +150,7 @@ SPREAD,spread,https://spread.ai,scale_up,DE,personio,spread-gmbh,2026-12-16T18:0
 NVision Imaging Technologies,nvision-imaging-technologies,https://nvision-imaging.com,scale_up,DE,personio,nvision-quantum-technologies,,,vc:jobs.b2venture.vc,facts: Wikidata Q82288438; countries guessed
 Jobleads,jobleads,https://jobleads.com,scale_up,DE,personio,jobleads,2026-12-16T18:07:51.950Z,7,vc:startupjobs.htgf.de,facts: VC board profile; countries guessed
 INERATEC,ineratec,https://ineratec.de,scale_up,DE,personio,ineratec-gmbh-1,2026-12-16T18:07:52.959Z,9,vc:startupjobs.htgf.de,facts: Wikidata Q131891999
-VMRay,vmray,https://vmray.com,scale_up,DE,personio,vmray-gmbh,,11,vc:startupjobs.htgf.de,facts: VC board profile; countries guessed
+VMRay,vmray,https://vmray.com,scale_up,DE,personio,vmray-gmbh,2026-12-16T18:29:57.021Z,11,vc:startupjobs.htgf.de,"facts: VC board profile; board verified manually: live VMRay job link on startupjobs.htgf.de, 16 Dec 2026; feed names no company"
 node.energy,node-energy,https://node.energy,scale_up,DE,personio,node-energy,2026-12-16T18:07:54.923Z,4,vc:startupjobs.htgf.de,facts: VC board profile
 Plancraft,plancraft,https://plancraft.com,scale_up,ES|DE|NL,ashby,plancraft,2026-12-16T18:04:13.969Z,11,vc:jobs.headline.com+startupjobs.htgf.de,facts: Wikidata Q131387461
 Neural Concept,neural-concept,https://neuralconcept.com,ai_startup,GB|ES|DE|FR,ashby,neuralconcept,2026-12-16T18:04:14.929Z,38,vc:startupjobs.htgf.de,facts: VC board profile
