@@ -12,12 +12,25 @@ describe("prompt versions", () => {
     }
   });
 
-  test("v1 loads, and the model's schema has only keywords Gemini accepts", () => {
-    const prompt = loadPrompt("v1");
-    assert.match(prompt.instructions, /only what the listing states/);
-    const schema = JSON.stringify(prompt.jsonSchema);
-    assert.doesNotMatch(schema, /"pattern"|"\$schema"/);
-    assert.equal((prompt.jsonSchema.required as string[]).length, 17);
+  for (const version of ["v1", "v2"]) {
+    test(`${version} loads, and the model's schema has only keywords Gemini accepts`, () => {
+      const prompt = loadPrompt(version);
+      assert.match(prompt.instructions, /only what the listing states/);
+      const schema = JSON.stringify(prompt.jsonSchema);
+      assert.doesNotMatch(schema, /"pattern"|"\$schema"/);
+      assert.equal((prompt.jsonSchema.required as string[]).length, 17);
+    });
+  }
+
+  test("v2 counts only an internship agreement as required, not being a student", () => {
+    const { instructions } = loadPrompt("v2");
+    assert.match(instructions, /`"required"` only when the listing asks for one/);
+    assert.match(instructions, /Being a student is not enough/);
+  });
+
+  test("v2 takes work_mode only from the job's own arrangement, not from words about the team", () => {
+    const { instructions } = loadPrompt("v2");
+    assert.match(instructions, /"collaborate with a distributed and hybrid team"[^\n]*alone → `"not_stated"`/);
   });
 
   test("an unknown version is refused", () => {

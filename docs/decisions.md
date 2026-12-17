@@ -281,3 +281,10 @@ One entry per significant decision: what was decided, the options considered, an
   - Every stored answer must be traceable to the exact instructions that produced it.
   - Step 5 must be able to run any version again on the labelled listings and compare. A test will fail if a frozen version's files change.
   - The Python eval scripts will only read a results file written by `npm run extract`, so there's one extractor and no copy of the prompt in Python.
+
+## 2026-12-17: Prompt v2: student_agreement means an internship agreement, and work_mode comes from the job itself
+
+- **Why:** the first real run (5 jobs, prompt v1) got two fields wrong. A Stripe internship that asks for "pursuit of a Bachelor's or Master's degree … or equivalent work experience" came out `student_agreement: required`, because v1 counted "must be enrolled" as required. Two Stripe jobs came out `work_mode: hybrid` from "collaborate effectively in a distributed and hybrid team", which describes the team, not the job.
+- **Change (v2):** `required` only when the listing asks for an internship agreement with the university: convenio de prácticas, convention de stage, Pflichtpraktikum, or the Dutch stageovereenkomst (added so the Netherlands is covered the same way). Being a student, "currently enrolled" or a Werkstudent role alone is `not_stated`. `work_mode` only from the job's own arrangement: a stated set-up, a company policy the listing applies to the role, or a tag such as #LI-Hybrid.
+- **Options:** keep v1 and measure the errors in step 5's evals; or fix now as v2. v1 is frozen, so a fix had to be a new version. Fixed now, since only 5 jobs had been read; v2 reads all 293 again and the 5 v1 rows stay as history.
+- **Cost of the change:** "must be enrolled" is no longer captured by any field (v1 put it in `required`). If the site's "can I apply?" filter needs it, it becomes its own field in a later version.

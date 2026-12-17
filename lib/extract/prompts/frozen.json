@@ -2,5 +2,9 @@
   "v1": {
     "prompt.md": "4f08d9546cd64736ac356b25569bbff8ef1cd59916cbf65988d1e0eabb174997",
     "schema.ts": "b5a003e90543ea9c13719fc0656408c7dc0a710ca36f8ebb7f879a79ed342b08"
+  },
+  "v2": {
+    "prompt.md": "7f9f9f0066bf09058772999c08cd3308db1ad67d41f0ab7aa82b0b40fa377044",
+    "schema.ts": "fba6495dc52eb11be834312da5ffc6ba339fc3148eee49828db8783cf8b58a87"
   }
 }

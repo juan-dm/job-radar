@@ -13,8 +13,9 @@ import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 import { Fields as FieldsV1 } from "./v1/schema";
+import { Fields as FieldsV2 } from "./v2/schema";
 
-const SCHEMAS = { v1: FieldsV1 };
+const SCHEMAS = { v1: FieldsV1, v2: FieldsV2 };
 
 /** Where the folders are. Read from the project root, where npm scripts run. */
 export const PROMPTS_DIR = path.join(process.cwd(), "lib", "extract", "prompts");
