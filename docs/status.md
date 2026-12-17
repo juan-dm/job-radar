@@ -3,7 +3,7 @@
 Source of truth for where the build is. Updated by `/wrap-up` at the end of every session.
 
 **Last updated:** 17 Dec 2026
-**Current step:** 3 (crawler, being watched to 20 Dec) and 4 (AI extraction) alongside: 4a, 4b and 4c are built and live; next is checking that the 09:30 CET scheduled run on 18 Dec read the jobs still waiting. Step 2's company batches also run alongside. Step 1 is done; step 2 is not (173 of 300–500 companies).
+**Current step:** 3 (crawler, being watched to 20 Dec) and 4 (AI extraction) alongside: 4a, 4b and 4c are built and live; next is checking that the 09:30 CET scheduled run on 18 Dec read the jobs still waiting. Step 2 also runs alongside (188 of 300–500 companies): batch 3a (Spain) is done. Batch 3b (UK) is on hold while we find which job systems we can't read yet would add the most early-career jobs. Step 1 is done.
 
 ## Done
 - Step 1, 20–21 Nov:
@@ -78,20 +78,60 @@ Source of truth for where the build is. Updated by `/wrap-up` at the end of ever
   - `vercel schedules invoke extract` at 18:51 UTC: run 4 (`schedule`, with `execution_id`), screen 3.3 s, started from 482 requests used today, read 3 jobs (5643 intern/growth, 5890 junior/growth, 5908 junior/FDE), then Google's per-day 429 on the 4th request: `stop_reason daily_limit`, 17 s, $0 (paid tier $0.0038). Proves the prompt files, the key and the daily-limit stop on Vercel. Google refused at 482 in the afternoon but allowed 3 more now, so its daily count isn't an exact match for ours; the per-day 429 path covers that.
   - 37 of the 40 still waiting. Tonight's runs (21:30–06:30 CET) should each stop at once on `daily_limit`, or read a few if Google allows.
 
+- 17 Dec, late evening: step 2, batch 3a (Spain) (decisions.md, "Batch 3a"):
+  - Plan: grow the list from 173 toward 300+, UK and Spain first. They had only 29 (GB) and 33 (ES) early-career jobs read, against 145 for DE.
+    - Sources checked: VC job boards on Getro; the EarlyCareers list, whose links all go to LinkedIn, so names only; the research doc.
+    - levels.fyi skipped: its data pages load in the browser, and its `.md` pages answer our bot with 403.
+  - `check-boards` refresh of the 143 existing boards (`bdc8c23`). Countries changed to match the live feeds for GoCardless, N26, Mollie and Plancraft.
+  - Batch 3a (`4a52190`): +15 companies, now 188.
+    - Boards we can read: Bitpanda, Airbnb, GitLab and Okta (Greenhouse), Pleo (Ashby).
+    - Cabify moves from `unknown` to Greenhouse, but that board lists only Latin American jobs.
+    - As `unknown`, with the real system in notes where found: Salesforce, Nvidia, Oracle, IBM, Cisco, HP, AstraZeneca, Johnson & Johnson, Mango, Siemens.
+    - `load-companies`: Supabase has 188 companies, 157 of them with verified boards.
+  - VC boards gave almost nothing for Spain: TheVentureCity is mostly Latin America and the US, Seaya's board is offline, and BACKED's only Spanish company was already listed.
+  - New fallback when a careers page links to no board: try the company's name on each feed. It counts only when the feed reports exactly our company name (Bitpanda; GitLab, whose careers page links only to a "GitLab Prospects" talent-pool board).
+  - Result:
+    - The 6 new boards have 828 jobs, 130 of them in our countries (ES 42).
+    - Only 6 of the 130 are early-career by title: 5 at Airbnb in France, 1 at Bitpanda in Spain.
+    - Spain goes from about 33 to about 34 early-career jobs.
+  - `unknown` rows: 28.
+    - Workday confirmed: 1 (Johnson & Johnson).
+    - Own careers sites: 6 (Google, Amazon, Microsoft, Meta, Apple, Revolut).
+    - Other systems: Eightfold 2, SuccessFactors 1, Oracle Recruiting Cloud 1, Phenom 1, Avature 1.
+    - Spotify: its old Lever board is empty.
+    - System not identified yet: 14.
+  - **Conclusion:** Spain's early-career roles sit mostly at big companies on their own systems, so more names from these sources won't close the gap. Batch 3b is on hold.
+  - Build and lint clean. Code review had one must-fix: J&J's category, `other` → `us_eu_office`. Fixed. Pushed.
+
 ## Next action
-1. Step 4, first thing on 18 Dec, after about 09:50 CET: **check the 09:30 CET run read the 40 jobs** (37 left after tonight's test run).
+1. Step 2, the next task: **find which job systems we can't read yet would add the most early-career jobs**, Spain first, then the UK.
+   1. Identify the system for the 14 `unknown` rows that have none noted: Booking.com, ASML, Zalando, Bloomberg, Factorial, bunq, Picnic, Glovo, Mistral AI, Salesforce, Nvidia, IBM, Mango, Visa.
+      - Use the apply link of one job on each careers page.
+      - Where the page refuses bots or loads in the browser, check by hand in a browser.
+   2. For each system (Workday, Eightfold, Phenom, Avature, SuccessFactors, Oracle Recruiting Cloud, Factorial's job pages, companies' own sites, SmartRecruiters):
+      - Does it have a public feed or API?
+      - Does its robots.txt let our bot in?
+      - Factorial: Tucuvi's jobs are on it, and it may be common among Spanish startups.
+   3. Count the early-career roles in our 5 countries (ES and GB first) at the companies on each system, from their public job search. Rank the systems by how many early-career jobs a reader would add.
+   4. Write the ranking and a recommendation in decisions.md. Building a reader for a new system is Juan's decision: CLAUDE.md lists 8 systems.
+
+   Batch 3b (UK) waits for this. Its sources: Octopus Ventures (179 companies), MMC (82), JamJar (67), Accel. The batch 3 scripts are in `private/batch3-scripts/`.
+2. Step 4, first thing on 18 Dec, after about 09:50 CET: **check the 09:30 CET run read the 40 jobs** (37 left after tonight's test run).
    1. `/back-to-work`: `last_scheduled_extraction` around 08:30–08:45 UTC, `failed_extraction_runs_24h` 0, and "To read" near 0 (plus any new jobs from the morning's crawls).
    2. In `extraction_runs`: the 09:30 run's `jobs_done`, `requests`, `stop_reason` (null if it finished, `time_limit` if more than about 60 requests were needed), and the night runs' `daily_limit` stops.
    3. Look at the 12 Personio jobs read again now that they have text: work mode, languages and stack should no longer all be "not stated".
    4. Ideas for a prompt v3, collected, not urgent: accept a full date as start date (job 6014); capture "must be enrolled" in its own field if the "can I apply?" filter needs it.
 
    Step 4 is done when every job that passes the screen has each field filled or marked "not stated", with 4c keeping it that way daily.
-2. Step 3:
+3. Step 3:
    1. **Watch 3 days of runs** (to 20 Dec) with `/back-to-work`'s crawl-health check: `last_scheduled_run` under 1 hour old, and `failed_runs_24h` and `boards_not_read_26h` at 0. Step 3 is done when the crawl runs daily without you and closed jobs disappear within 24 h.
    2. After the Personio boards' next scheduled crawl (around 13:00 UTC on 18 Dec, the first with the page reader on Vercel), check `boards_failed` stayed 0.
+   3. The 6 boards from batch 3a, all new to the crawler: check the first scheduled run that reads them.
+      - The six: Airbnb 178 jobs, Okta 338, GitLab 237, Bitpanda 26, Pleo 22, Cabify 27.
+      - `boards_failed` should be 0, and the run should end inside its time limit.
+      - "To read" grows by a few jobs.
 
    Also in step 3, while the runs are watched: `check-boards` reuses the crawler's readers.
-3. Alongside: batch 2b (Spain top-up from EarlyCareers' list or levels.fyi; the VC boards had only 35 companies with a Spanish office), then more batches to 300–500 companies.
 
 ## Blocking
 - Nothing.
