@@ -2,7 +2,7 @@
 
 Source of truth for where the build is. Updated by `/wrap-up` at the end of every session.
 
-**Last updated:** 16 Dec 2026
+**Last updated:** 17 Dec 2026
 **Current step:** 3 (crawler), with step 2's company batches running alongside. Step 1 is done; step 2 is not (173 of 300–500 companies).
 
 ## Done
@@ -33,15 +33,19 @@ Source of truth for where the build is. Updated by `/wrap-up` at the end of ever
   - `/back-to-work` checks the crawl's health at the start of each session: four numbers from `crawl_runs`, `crawl_state` and `companies`.
   - Pushed and deployed at 23:12 CET: Production deploy `dpl_CYcBmrpDvtpytLZf8iXh8u52RKim` is Ready, with no schedule error in the build log. Before the push: lint clean, build passes, 245 tests pass on Node 24.
   - `SUPABASE_SECRET_KEY` is **not** on Vercel yet, as planned (Production has only the PostHog key and the two public Supabase values). Until it's added, every scheduled run stops at `createAdminClient()` before touching any data: Vercel's schedule history shows it as failed, and `crawl_runs` stays empty. That's expected.
+- 16–17 Dec, scheduled crawl live:
+  - Schedule confirmed with `vercel schedules inspect crawl`: active in Production, `*/30 * * * *`, UTC, jitter 15. Both `@vercel/schedules` [Check]s settled (decisions.md).
+  - curl tests passed: GET and POST to `/api/crawl`, with and without all 10 fake `ce-*` headers, all got Vercel's static 404 and never reached the function (decisions.md, "No public trigger").
+  - `SUPABASE_SECRET_KEY` added on Vercel: its own `vercel-production` secret key in Supabase (the laptop keeps its own), Production only, Sensitive. Redeployed by pushing `edb5098` (deploy `dpl_6QN6fBJkzawQ7dNssRitwYeiFDQB`).
+  - First successful scheduled run: 13:00 UTC on 17 Dec, `crawl_runs` id 13, no error, status 200, ran in fra1, 2 s. It crawled 0 boards: all 143 were read at 19:39–19:42 UTC on 16 Dec and aren't due until 20 hours later.
+  - Vercel CLI: the installed 59.10 has no `schedules` command, so use `npx vercel@latest` (69.4), run from a scratch folder linked with `npx vercel@latest link --yes --project job-radar`. Never link in the repo, since linking writes its own `.env.local` (what-broke.md).
+  - Reading Vercel's logs: the runtime log's `region` is where the request entered Vercel's network (sfo1 for the scheduler), not where the code ran. The real one is `functionRegion` in `vercel logs function-invocations` (fra1).
+  - Both runs so far fired 8 s after their slot (22:30:08, 13:00:08), so the 0–15 minute "random" delay looks like a fixed offset per schedule.
 
 ## Next action
 1. Step 3, in this order:
-   1. **Confirm the schedule in the Vercel dashboard** (project `job-radar`): the `crawl` schedule is listed, every 30 minutes, UTC. This settles the two [Check]s in decisions.md (`@vercel/schedules`):
-      - [Check] Schedules is enabled for the team. Its README says a deploy with `schedules` fails otherwise. Ours went Ready, so it looks fine, but the dashboard is the proof.
-      - [Check] Hobby accepts a run every 30 minutes (the old Cron Jobs allowed Hobby one a day). If it's refused or shown less often: run hourly, or daily (143 boards fit in one run), and come back to it before the list passes about 200 boards.
-   2. **curl tests** (the "No public trigger" [Check] in decisions.md): GET and POST to https://job-radar-beryl-three.vercel.app/api/crawl, each with and without fake `ce-*` headers. Each must be refused before it reaches our code: no 500, and nothing for `/api/crawl` in Vercel's runtime logs. Without the key, a run that did start would crash at once without touching data, which is why this test comes before the key. If any request starts a run: switch to a path target that checks a `CRON_SECRET` in the `Authorization` header.
-   3. **Add `SUPABASE_SECRET_KEY` on Vercel:** Production only, Sensitive. Then redeploy, because env var changes only reach new deployments.
-   4. **Watch 3 days of runs** with `/back-to-work`'s crawl-health check: `last_scheduled_run` under 1 hour old, and `failed_runs_24h` and `boards_not_read_26h` at 0. Step 3 is done when the crawl runs daily without you and closed jobs disappear within 24 h.
+   1. **Check the first real scheduled crawl with `/back-to-work`, after 17:15 CET on 17 Dec.** All 143 boards come due at 15:39–15:42 UTC, just after the 15:30 run (which fires at 15:30:08). So the 16:00 UTC run (17:00 CET) should take them; any it can't start within its 4 minutes go in the 16:30 run. Look for `crawl_runs` rows with `trigger = 'schedule'`, `boards_done` adding up to about 143, `boards_failed` near 0, and the four health numbers.
+   2. **Watch 3 days of runs** (to 20 Dec) with `/back-to-work`'s crawl-health check: `last_scheduled_run` under 1 hour old, and `failed_runs_24h` and `boards_not_read_26h` at 0. Step 3 is done when the crawl runs daily without you and closed jobs disappear within 24 h.
 
    Also in step 3, while the runs are watched: `check-boards` reuses the crawler's readers.
 2. Alongside: batch 2b (Spain top-up from EarlyCareers' list or levels.fyi; the VC boards had only 35 companies with a Spanish office), then more batches to 300–500 companies.
