@@ -3,7 +3,7 @@
 Source of truth for where the build is. Updated by `/wrap-up` at the end of every session.
 
 **Last updated:** 17 Dec 2026
-**Current step:** 3 (crawler), with step 2's company batches running alongside. Step 1 is done; step 2 is not (173 of 300–500 companies).
+**Current step:** 3 (crawler, being watched to 20 Dec) and 4 (AI extraction) alongside: 4a is done, 4b and 4c are next. Step 2's company batches also run alongside. Step 1 is done; step 2 is not (173 of 300–500 companies).
 
 ## Done
 - Step 1, 20–21 Nov:
@@ -42,17 +42,36 @@ Source of truth for where the build is. Updated by `/wrap-up` at the end of ever
   - Reading Vercel's logs: the runtime log's `region` is where the request entered Vercel's network (sfo1 for the scheduler), not where the code ran. The real one is `functionRegion` in `vercel logs function-invocations` (fra1).
   - Both runs so far fired 8 s after their slot (22:30:08, 13:00:08), so the 0–15 minute "random" delay looks like a fixed offset per schedule.
 
+- 17 Dec, step 4a (AI extraction, run by hand):
+  - Plan and decisions in decisions.md: Gemini's free tier (`gemini-3.5-flash-lite`), only for public job listings, never user data; a keyword screen picks which jobs the AI reads; results in `job_extractions` (one row per job, prompt version, provider and model) and `extraction_runs` (requests, tokens and cost per run); prompt versions are frozen folders.
+  - Keyword screen (`lib/extract/candidates.ts`): 293 of 4,067 open jobs in our countries pass (title 240, board tag 20, description 33); 15 of them have no description.
+  - Gemini call with structured output, a limiter for the free tier, email/phone redaction, cost logging (`lib/extract/`). `npm run extract` with `--dry-run`, `--list`, `--limit N`, `--freeze`.
+  - Free-tier limits, both **confirmed by Google's own 429s**: 15 requests a minute, 500 a day (resets 09:00 CET).
+  - Prompt v1 on 5 jobs found two errors (student agreement from "pursuing a degree"; hybrid from a sentence about the team), so prompt v2 fixed both; the v2 run confirms it on those 5.
+  - v2 full run (65 min): 271 read, 1 failed (job 6014: start date in the wrong format twice), 21 postponed by Gemini 503 "high demand" (164 retries; about 1 request in 3 failed that afternoon). A second pass read 11 more, then hit the daily limit and stopped cleanly. **Total: 282 of 293 read, 1 failed, 10 waiting** for the next run. 476 requests, about 2,500 tokens a job, $0 (the paid tier would have charged $0.35).
+  - What v2 found in the 271: level intern 157, junior 68, graduate 23, other 23; role growth/GTM 91, other 77, SWE 47, FDE/solutions 21, AI 15, product 14, data 6; work mode stated for 142; salary 29, graduation year 23, visa 12, deadline 2.
+  - `rls_auto_enable()` can no longer be called through the public API (migration; the automatic RLS on new tables still works). Supabase's security check now shows only the intended "RLS on, no policies" notes.
+  - 335 tests pass on Node 24; lint, type check and build clean.
+
 ## Next action
 1. Step 3, in this order:
    1. **Check the first real scheduled crawl with `/back-to-work`, after 17:15 CET on 17 Dec.** All 143 boards come due at 15:39–15:42 UTC, just after the 15:30 run (which fires at 15:30:08). So the 16:00 UTC run (17:00 CET) should take them; any it can't start within its 4 minutes go in the 16:30 run. Look for `crawl_runs` rows with `trigger = 'schedule'`, `boards_done` adding up to about 143, `boards_failed` near 0, and the four health numbers.
    2. **Watch 3 days of runs** (to 20 Dec) with `/back-to-work`'s crawl-health check: `last_scheduled_run` under 1 hour old, and `failed_runs_24h` and `boards_not_read_26h` at 0. Step 3 is done when the crawl runs daily without you and closed jobs disappear within 24 h.
 
    Also in step 3, while the runs are watched: `check-boards` reuses the crawler's readers.
-2. Alongside: batch 2b (Spain top-up from EarlyCareers' list or levels.fyi; the VC boards had only 35 companies with a Spanish office), then more batches to 300–500 companies.
+2. Step 4, after the crawl check:
+   0. **After 09:00 CET on 18 Dec: `npm run extract`** to read the last 10 jobs (about 2 minutes).
+   1. **4b: open the full posting when fields are missing.** A tool the model can call (own fetch through `lib/crawler/fetch.ts`, robots.txt and user agent, at most 2 opens per job). First targets: the 15 jobs with no description.
+   2. **4c: daily scheduled extraction on Vercel**: `app/api/extract/route.ts`, a schedule in `vercel.json`, `GEMINI_API_KEY` on Vercel (Production, Sensitive). [Check] that the prompt files (`prompt.md`, `frozen.json`, read from disk) are included in the function bundle. At 15 a minute, a 4-minute run reads about 50 jobs (fewer when Gemini answers 503).
+   3. Ideas for a prompt v3, collected, not urgent: accept a full date as start date (job 6014); capture "must be enrolled" in its own field if the "can I apply?" filter needs it.
+
+   Step 4 is done when every job that passes the screen has each field filled or marked "not stated", with 4c keeping it that way daily.
+3. Alongside: batch 2b (Spain top-up from EarlyCareers' list or levels.fyi; the VC boards had only 35 companies with a Spanish office), then more batches to 300–500 companies.
 
 ## Blocking
 - Nothing.
 
 ## Before step 6
 - Buy the domain.
+- Read Gemini's terms again (EEA/UK "Paid Services only" for API clients made available to users: decisions.md).
 - Check search volumes for Germany, France and the Netherlands.
