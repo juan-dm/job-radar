@@ -52,7 +52,7 @@ export async function extractJob(
   let usage = NO_USAGE;
   let problem = "";
   for (let attempt = 1; attempt <= TRIES; attempt++) {
-    const reply = await deps.limiter.call(() => deps.llm.generateJson(request));
+    const reply = await deps.limiter.call((timeoutMs) => deps.llm.generateJson(request, { timeoutMs }));
     usage = addUsage(usage, reply.usage);
     const result = readReply(reply, deps.prompt.schema);
     if (result.ok) return { ok: true, fields: result.fields, usage, tries: attempt };

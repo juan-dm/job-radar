@@ -30,13 +30,15 @@ export function createGeminiLlm(options: { apiKey: string; model: string; thinki
   return {
     provider: "gemini",
     model: options.model,
-    async generateJson({ system, user, jsonSchema }) {
+    async generateJson({ system, user, jsonSchema }, call) {
       let response: GenerateContentResponse;
       try {
         response = await client.models.generateContent({
           model: options.model,
           contents: user,
           config: {
+            // Replaces only the client's timeout for this request; the SDK keeps its other settings.
+            httpOptions: { timeout: Math.min(TIMEOUT_MS, call?.timeoutMs ?? TIMEOUT_MS) },
             systemInstruction: system,
             responseMimeType: "application/json",
             responseJsonSchema: jsonSchema,

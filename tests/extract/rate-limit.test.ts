@@ -3,16 +3,19 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { RateLimitError, TransientError } from "../../lib/extract/llm";
-import { DailyLimitReached, Limiter, startOfProviderDay } from "../../lib/extract/rate-limit";
+import { DailyLimitReached, Limiter, MIN_REQUEST_MS, OutOfTime, startOfProviderDay } from "../../lib/extract/rate-limit";
 
-/** A limiter whose sleep moves a fake clock forward and records each wait. */
-function fakeLimiter(options: { requestsPerMinute?: number; requestsPerDay?: number; usedToday?: number } = {}) {
+/** A limiter whose sleep moves a fake clock forward and records each wait. The clock starts at 0. */
+function fakeLimiter(
+  options: { requestsPerMinute?: number; requestsPerDay?: number; usedToday?: number; deadline?: number } = {},
+) {
   let clock = 0;
   const waits: number[] = [];
   const limiter = new Limiter({
     requestsPerMinute: options.requestsPerMinute ?? 10,
     requestsPerDay: options.requestsPerDay ?? 100,
     usedToday: options.usedToday ?? 0,
+    deadline: options.deadline,
     now: () => clock,
     sleep: async (ms) => {
       waits.push(ms);
@@ -95,6 +98,51 @@ describe("Limiter", () => {
     const { limiter } = fakeLimiter();
     const { call, calls } = failing([new Error("Gemini 400: bad request")]);
     await assert.rejects(limiter.call(call), /bad request/);
+    assert.equal(calls(), 1);
+  });
+});
+
+describe("Limiter with a deadline", () => {
+  test("gives each request the time left as its timeout", async () => {
+    const { limiter } = fakeLimiter({ requestsPerMinute: 10, deadline: 60_000 });
+    const timeouts: (number | undefined)[] = [];
+    await limiter.call(async (timeoutMs) => timeouts.push(timeoutMs));
+    await limiter.call(async (timeoutMs) => timeouts.push(timeoutMs));
+    assert.deepEqual(timeouts, [60_000, 54_000]); // the second came after the 6 s gap
+  });
+
+  test("without a deadline, requests get no timeout", async () => {
+    const { limiter } = fakeLimiter();
+    let timeout: number | undefined = 1;
+    await limiter.call(async (timeoutMs) => (timeout = timeoutMs));
+    assert.equal(timeout, undefined);
+  });
+
+  test("doesn't start a request that couldn't end before the deadline", async () => {
+    // The second request would start at 6 s and needs MIN_REQUEST_MS: 1 ms too many.
+    const { limiter, waits } = fakeLimiter({ requestsPerMinute: 10, deadline: 6_000 + MIN_REQUEST_MS - 1 });
+    await limiter.call(async () => "first");
+    await assert.rejects(limiter.call(async () => "second"), OutOfTime);
+    assert.deepEqual(waits, []); // gave up without waiting
+    assert.equal(limiter.requests, 1);
+  });
+
+  test("doesn't wait for a 429 retry that would end past the deadline", async () => {
+    const { limiter, waits } = fakeLimiter({ requestsPerMinute: 60, deadline: 30_000 });
+    const { call, calls } = failing([perMinute(41_000)]);
+    await assert.rejects(limiter.call(call), OutOfTime);
+    assert.equal(calls(), 1);
+    assert.deepEqual(waits, []);
+  });
+
+  test("retries a server error only if the wait and a request fit before the deadline", async () => {
+    // First wait after a server error is 5 s; 5 s + MIN_REQUEST_MS fits in the first limiter, not in the second.
+    const fits = fakeLimiter({ requestsPerMinute: 60, deadline: 5_000 + MIN_REQUEST_MS });
+    assert.equal(await fits.limiter.call(failing([new TransientError("503")]).call), "ok");
+
+    const tooLate = fakeLimiter({ requestsPerMinute: 60, deadline: 5_000 + MIN_REQUEST_MS - 1 });
+    const { call, calls } = failing([new TransientError("503")]);
+    await assert.rejects(tooLate.limiter.call(call), OutOfTime);
     assert.equal(calls(), 1);
   });
 });

@@ -39,7 +39,12 @@ export type LlmReply = {
 export type Llm = {
   provider: string;
   model: string;
-  generateJson(request: LlmRequest): Promise<LlmReply>;
+  /**
+   * `timeoutMs` shortens the wait for this one answer (the scheduled run
+   * passes the time it has left); the provider's own limit still applies
+   * when it's shorter. A request that runs out of time throws TransientError.
+   */
+  generateJson(request: LlmRequest, options?: { timeoutMs?: number }): Promise<LlmReply>;
 };
 
 /**

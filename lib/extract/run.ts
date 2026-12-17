@@ -6,8 +6,10 @@
  * extraction_runs (CLAUDE.md: log token use and cost on every run).
  *
  * A run stops early, cleanly, when the provider's daily limit is used up,
- * when rate limits keep coming, or when its time budget runs out. Jobs it
- * didn't reach have no row, so the next run picks them up.
+ * when rate limits keep coming, or when its time runs out: it stops
+ * starting new jobs after `budgetMs`, and with `hardLimitMs` no wait or
+ * request runs past that. Jobs it didn't reach have no row, so the next
+ * run picks them up.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireEnv } from "../env";
@@ -29,7 +31,7 @@ import { extractJob, type Extraction, type Listing } from "./extract";
 import { addUsage, NO_USAGE, RateLimitError, TransientError, type Llm, type Usage } from "./llm";
 import { createGeminiLlm } from "./llm-gemini";
 import { frozenProblem, loadPrompt } from "./prompts";
-import { DailyLimitReached, Limiter, startOfProviderDay } from "./rate-limit";
+import { DailyLimitReached, Limiter, OutOfTime, startOfProviderDay } from "./rate-limit";
 
 type StopReason = "daily_limit" | "rate_limit" | "time_limit";
 
@@ -37,8 +39,14 @@ export type ExtractOptions = {
   trigger: "schedule" | "manual";
   /** Read at most this many jobs. */
   limit?: number;
-  /** Stop starting new jobs after this many milliseconds. */
+  /** Stop starting new jobs this many milliseconds after the run starts. */
   budgetMs?: number;
+  /**
+   * No wait or request may run past this many milliseconds after the run
+   * starts: the job in progress is left for the next run. For the
+   * scheduled function, which Vercel stops at 300 s. Leave it out for no limit.
+   */
+  hardLimitMs?: number;
   /** Where progress lines go (the terminal, or the function's log). */
   log?: (line: string) => void;
 };
@@ -74,6 +82,7 @@ function createLlm(): Llm {
 }
 
 export async function runExtraction(db: SupabaseClient, options: ExtractOptions): Promise<ExtractSummary> {
+  const started = Date.now();
   const log = options.log ?? (() => {});
   // A real run must use a frozen prompt: stored answers have to stay traceable to the exact text.
   const problem = frozenProblem(PROMPT_VERSION);
@@ -85,8 +94,8 @@ export async function runExtraction(db: SupabaseClient, options: ExtractOptions)
   const model = createLlm();
   const llm: Llm = {
     ...model,
-    async generateJson(request) {
-      const reply = await model.generateJson(request);
+    async generateJson(request, call) {
+      const reply = await model.generateJson(request, call);
       usage = addUsage(usage, reply.usage);
       return reply;
     },
@@ -95,7 +104,13 @@ export async function runExtraction(db: SupabaseClient, options: ExtractOptions)
   const { candidates } = await findCandidates(db, { promptVersion: PROMPT_VERSION, provider: PROVIDER, model: MODEL });
   const todo = candidates.slice(0, options.limit ?? candidates.length);
   const usedToday = await requestsSince(db, startOfProviderDay(new Date(), DAILY_RESET_TIME_ZONE));
-  const limiter = new Limiter({ requestsPerMinute: REQUESTS_PER_MINUTE, requestsPerDay: REQUESTS_PER_DAY, usedToday, log });
+  const limiter = new Limiter({
+    requestsPerMinute: REQUESTS_PER_MINUTE,
+    requestsPerDay: REQUESTS_PER_DAY,
+    usedToday,
+    deadline: started + (options.hardLimitMs ?? Infinity),
+    log,
+  });
   log(`${todo.length} of ${candidates.length} jobs to read; ${usedToday} of ${REQUESTS_PER_DAY} requests already used today`);
 
   const runId = await startRun(db, options.trigger);
@@ -118,7 +133,7 @@ export async function runExtraction(db: SupabaseClient, options: ExtractOptions)
     summary.costUsd = costUsd(usage, PRICES, FREE_TIER);
     summary.listCostUsd = listCostUsd(usage, PRICES);
   };
-  const deadline = Date.now() + (options.budgetMs ?? Infinity);
+  const stopStarting = started + (options.budgetMs ?? Infinity);
 
   try {
     reading: for (const batch of chunks(todo, LISTINGS_PER_QUERY)) {
@@ -127,7 +142,7 @@ export async function runExtraction(db: SupabaseClient, options: ExtractOptions)
         batch.map((job) => job.id),
       );
       for (const job of batch) {
-        if (Date.now() > deadline) {
+        if (Date.now() > stopStarting) {
           summary.stopReason = "time_limit";
           break reading;
         }
@@ -146,6 +161,13 @@ export async function runExtraction(db: SupabaseClient, options: ExtractOptions)
           }
           if (err instanceof RateLimitError) {
             summary.stopReason = "rate_limit";
+            break reading;
+          }
+          if (err instanceof OutOfTime) {
+            // The hard limit: this job gets no row, so the next run reads it.
+            summary.stopReason = "time_limit";
+            summary.jobsPostponed++;
+            log(`  ${job.id} ${listing.title} → postponed: ${err.message}`);
             break reading;
           }
           if (err instanceof TransientError) {
