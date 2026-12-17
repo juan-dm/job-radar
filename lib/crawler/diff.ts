@@ -67,9 +67,9 @@ export type DiffOptions = {
   /** crawl_state.empty_crawls before this crawl. */
   emptyCrawlsBefore: number;
   /**
-   * False for systems whose job list leaves descriptions out (they have
-   * fetchDescription). For those, a job's description is null unless the
-   * crawler fetched it this time, and null then means "unknown".
+   * False for systems whose job list can leave descriptions out (they have
+   * fetchDescription). For those, a null description means "unknown": the
+   * stored one stays, unless the feed or a fetch this time gave one.
    */
   listHasDescriptions: boolean;
 };
@@ -184,11 +184,13 @@ export function diffBoard(stored: StoredJob[], feed: FeedJob[], options: DiffOpt
 }
 
 /**
- * For systems whose list leaves descriptions out: the feed jobs whose
- * description the crawler should fetch before calling diffBoard. These are
- * jobs whose description we keep and haven't got yet: new ones, and stored
- * ones without one. A fetch that fails leaves it null, so it's simply
- * tried again on the board's next crawl.
+ * For systems with fetchDescription: the feed jobs whose description the
+ * crawler should fetch before calling diffBoard. These are jobs the feed
+ * gave no description for, whose description we keep, and that have none
+ * stored yet: new ones, and stored ones without one. A job the feed does
+ * describe is never fetched: Personio's feed describes most jobs, and
+ * fetching those would swap the feed's text for the page's. A fetch that
+ * fails leaves it null, so it's simply tried again on the board's next crawl.
  */
 export function needsDescription(stored: StoredJob[], feed: FeedJob[]): FeedJob[] {
   const storedById = new Map(stored.map((job) => [job.external_id, job]));
@@ -197,6 +199,6 @@ export function needsDescription(stored: StoredJob[], feed: FeedJob[]): FeedJob[
     if (seen.has(job.externalId)) return false;
     seen.add(job.externalId);
     const before = storedById.get(job.externalId);
-    return keepDescription(job) && (!before || before.description_hash === null);
+    return job.description === null && keepDescription(job) && (!before || before.description_hash === null);
   });
 }

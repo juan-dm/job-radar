@@ -27,7 +27,8 @@ export type FeedJob = {
   // When the board says the job was posted, as an ISO date. Null if it doesn't say.
   postedAt: string | null;
   // Plain text of the posting. Null when the feed's list doesn't include
-  // it: then the reader's fetchDescription can get it (SmartRecruiters).
+  // it: then the reader's fetchDescription can get it (SmartRecruiters
+  // always, Personio for some companies).
   description: string | null;
 };
 
@@ -43,9 +44,10 @@ export type Reader = {
    */
   listJobs: (boardId: string, get: Get) => Promise<FeedJob[]>;
   /**
-   * For systems whose list leaves descriptions out: one job's description
-   * (null if the posting has none). The crawler calls it only for jobs it
-   * hasn't seen before.
+   * For systems whose list can leave descriptions out: one job's
+   * description (null if the posting has none). The crawler calls it only
+   * for jobs the list gave no description for and that have none stored
+   * (needsDescription in diff.ts).
    */
   fetchDescription?: (boardId: string, job: FeedJob, get: Get) => Promise<string | null>;
 };

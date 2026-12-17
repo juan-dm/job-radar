@@ -90,7 +90,7 @@ async function crawlBoard(
   const feed = await reader.listJobs(boardId, get);
   const stored = await loadStoredJobs(db, company.id);
 
-  // Lists without descriptions: fetch the ones we want, one job at a time.
+  // Jobs the list gave no description for: fetch the ones we want, one at a time.
   // A job whose fetch fails or doesn't happen keeps a null description,
   // and the board's next crawl tries again. Fetching stops when the time
   // budget is up, or after a few failures in a row (the system is

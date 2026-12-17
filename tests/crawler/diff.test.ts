@@ -172,6 +172,12 @@ describe("lists without descriptions", () => {
     assert.deepEqual(needsDescription(stored, feed).map((job) => job.externalId), ["lacks", "new"]);
   });
 
+  test("needsDescription: a job the feed already describes isn't fetched, new or stored", () => {
+    const stored = [storedJob(1, "lacks", { description_hash: null })];
+    const feed = [listed("lacks", { description: "From the feed" }), listed("new", { description: "From the feed" })];
+    assert.deepEqual(needsDescription(stored, feed), []);
+  });
+
   test("a description not fetched this time keeps the stored one, and isn't a change", () => {
     const diff = diffBoard([storedJob(1, "a")], [listed("a")], noDescriptions);
     assert.deepEqual(diff.updates, []);
