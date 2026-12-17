@@ -23,6 +23,7 @@ If create-next-app refuses because the folder isn't empty, scaffold in a temp fo
 ## Hard rules
 - Data only from public job-board feeds and APIs. No LinkedIn scraping, no logging in to sites, no auto-applying.
 - The crawler respects rate limits and sends a user agent with a contact URL.
+- Before the first request to any new site (scripts, probes and one-off checks included), read its robots.txt and terms of use. Those two pages are the only requests allowed before then. If either forbids the access, make no request.
 - Secrets live only in `.env.local`, which is never committed.
 - Log LLM token usage and cost on every extraction run. User-facing AI features get per-user metering and caps.
 - Any change to extraction prompts or the model means rerunning the evals and updating the README results table.
