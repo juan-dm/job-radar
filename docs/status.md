@@ -3,7 +3,7 @@
 Source of truth for where the build is. Updated by `/wrap-up` at the end of every session.
 
 **Last updated:** 17 Dec 2026
-**Current step:** 3 (crawler, being watched to 20 Dec) and 4 (AI extraction) alongside: 4a and 4b are done; the extraction run after 09:00 CET on 18 Dec, then 4c, are next. Step 2's company batches also run alongside. Step 1 is done; step 2 is not (173 of 300–500 companies).
+**Current step:** 3 (crawler, being watched to 20 Dec) and 4 (AI extraction) alongside: 4a, 4b and 4c are built and live; next is checking that the 09:30 CET scheduled run on 18 Dec read the jobs still waiting. Step 2's company batches also run alongside. Step 1 is done; step 2 is not (173 of 300–500 companies).
 
 ## Done
 - Step 1, 20–21 Nov:
@@ -64,22 +64,34 @@ Source of truth for where the build is. Updated by `/wrap-up` at the end of ever
   - Local crawl of the 9 affected companies: 103 jobs got text (98 of the 99, plus 5 VMRay jobs we can't place), 957–9,659 characters. The one left is Novicap's "Talent Pool": its page has no job sections, so it's tried again on each daily crawl.
   - Screen after the crawl (`--dry-run`): 40 to read, which is the 28 from before (the 10 waiting and 18 new from today's crawl) plus the 12 Personio jobs first read from the title alone. "About us" added no passes by description (still 0; 1,517 skipped for no early-career words, as before).
   - Pushed `169ae3c` and `227ee1e`. 341 tests pass on Node 24; lint, type check and build clean. Code review: nothing to fix; its two notes are in decisions.md.
-  - Not checked: that Vercel's deploy of `227ee1e` is Ready (the Vercel connector needs team access approved again). The crawl code it changes runs on Vercel only for Personio boards, next due around 13:00 UTC on 18 Dec.
+  - Deploy of `227ee1e`: superseded by the 4c deploy below, which includes it and is Ready.
+
+- 17 Dec, evening: zod override and step 4c (scheduled extraction; decisions.md, three entries):
+  - `npm audit fix` couldn't fix the zod warning (exact pins: `@vercel/schedules` → `@vercel/oidc` ^3 → `@vercel/cli-config` 0.3.1 → zod 4.1.11). An npm `overrides` entry lifts that zod to 4.6.7; `cli-config` tested with it in a temp folder. `npm audit`: 0. Replaces the 16 Dec "accepted" note.
+  - Time limits (`rate-limit.ts`, `run.ts`): a run stops starting jobs after 4 min, and from 270 s no wait or request starts that couldn't end in time (`OutOfTime`); each request's timeout is the time left (Gemini `httpOptions.timeout`). The job in progress is postponed. Checked that an aborted request maps to `TransientError`.
+  - Run guards: migration `20261217182249` adds `extraction_runs.execution_id` (unique: a repeat delivery does nothing) and `updated_at` (written after every job: an unfinished run that wrote in the last 6 min blocks a new one). Applied with `npx supabase db push --remote --yes`.
+  - `app/api/extract/route.ts` on schedule `extract`: `30 */3 * * *` in `America/Los_Angeles`, jitter 15 (CET winter: 09:30, 12:30, …, 06:30). `GEMINI_API_KEY` on Vercel: own key, same Google project, Production only, Sensitive.
+  - [Check] prompt files in the function: `route.js.nft.json` lists all 6. Clean builds without `outputFileTracingIncludes` list them too (Next follows the `process.cwd()` reads); the include stays as a guarantee.
+  - `/back-to-work` now checks extraction health: last scheduled extraction, failed runs and failed jobs in 24 h, and the dry run's "To read".
+  - 346 tests pass on Node 24; lint, type check and build clean. Code review: nothing must-fix; its 4 notes fixed (`5973212`).
+  - Pushed `bd88ec2`..`5973212` at 19:49 CET. Production deploy `dpl_z1uEwPAuJ7HTsBz723gFYUEzAnfP` Ready; `vercel schedules inspect extract` shows it active as written.
+  - `vercel schedules invoke extract` at 18:51 UTC: run 4 (`schedule`, with `execution_id`), screen 3.3 s, started from 482 requests used today, read 3 jobs (5643 intern/growth, 5890 junior/growth, 5908 junior/FDE), then Google's per-day 429 on the 4th request: `stop_reason daily_limit`, 17 s, $0 (paid tier $0.0038). Proves the prompt files, the key and the daily-limit stop on Vercel. Google refused at 482 in the afternoon but allowed 3 more now, so its daily count isn't an exact match for ours; the per-day 429 path covers that.
+  - 37 of the 40 still waiting. Tonight's runs (21:30–06:30 CET) should each stop at once on `daily_limit`, or read a few if Google allows.
 
 ## Next action
-1. Step 3:
-   1. **Watch 3 days of runs** (to 20 Dec) with `/back-to-work`'s crawl-health check: `last_scheduled_run` under 1 hour old, and `failed_runs_24h` and `boards_not_read_26h` at 0. Step 3 is done when the crawl runs daily without you and closed jobs disappear within 24 h.
-   2. Check in Vercel (Deployments) that `227ee1e` deployed, and after the Personio boards' next scheduled crawl, that `boards_failed` stayed 0.
-
-   Also in step 3, while the runs are watched: `check-boards` reuses the crawler's readers.
-2. Step 4:
-   0. **After 09:00 CET on 18 Dec: `npm run extract`** for 40 jobs: the 10 waiting from 4a, 18 new from 17 Dec's crawl, and the 12 Personio jobs read again now that they have text. About 45 requests, about 4 minutes at 15 a minute (longer if Gemini answers 503). Then look at the 12 re-reads: work mode, languages and stack should no longer all be "not stated".
-   1. **4c: daily scheduled extraction on Vercel**: `app/api/extract/route.ts`, a schedule in `vercel.json`, `GEMINI_API_KEY` on Vercel (Production, Sensitive). [Check] that the prompt files (`prompt.md`, `frozen.json`, read from disk) are included in the function bundle. At 15 a minute, a 4-minute run reads about 50 jobs (fewer when Gemini answers 503).
-   2. Ideas for a prompt v3, collected, not urgent: accept a full date as start date (job 6014); capture "must be enrolled" in its own field if the "can I apply?" filter needs it.
+1. Step 4, first thing on 18 Dec, after about 09:50 CET: **check the 09:30 CET run read the 40 jobs** (37 left after tonight's test run).
+   1. `/back-to-work`: `last_scheduled_extraction` around 08:30–08:45 UTC, `failed_extraction_runs_24h` 0, and "To read" near 0 (plus any new jobs from the morning's crawls).
+   2. In `extraction_runs`: the 09:30 run's `jobs_done`, `requests`, `stop_reason` (null if it finished, `time_limit` if more than about 60 requests were needed), and the night runs' `daily_limit` stops.
+   3. Look at the 12 Personio jobs read again now that they have text: work mode, languages and stack should no longer all be "not stated".
+   4. Ideas for a prompt v3, collected, not urgent: accept a full date as start date (job 6014); capture "must be enrolled" in its own field if the "can I apply?" filter needs it.
 
    Step 4 is done when every job that passes the screen has each field filled or marked "not stated", with 4c keeping it that way daily.
+2. Step 3:
+   1. **Watch 3 days of runs** (to 20 Dec) with `/back-to-work`'s crawl-health check: `last_scheduled_run` under 1 hour old, and `failed_runs_24h` and `boards_not_read_26h` at 0. Step 3 is done when the crawl runs daily without you and closed jobs disappear within 24 h.
+   2. After the Personio boards' next scheduled crawl (around 13:00 UTC on 18 Dec, the first with the page reader on Vercel), check `boards_failed` stayed 0.
+
+   Also in step 3, while the runs are watched: `check-boards` reuses the crawler's readers.
 3. Alongside: batch 2b (Spain top-up from EarlyCareers' list or levels.fyi; the VC boards had only 35 companies with a Spanish office), then more batches to 300–500 companies.
-4. Small, own commit: `npm audit` reports 3 high-severity issues in an old `zod` (below 4.6.6) nested under `@vercel/schedules` → `@vercel/oidc` → `@vercel/cli-config`. `npm audit fix` is offered; check what it changes before applying.
 
 ## Blocking
 - Nothing.
