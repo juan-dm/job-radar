@@ -25,12 +25,19 @@ export const PROMPT_VERSION = "v1";
 export const FREE_TIER = true;
 
 /**
- * The free tier's limits for this model and project. Google shows them
- * only in AI Studio. [Check] Not confirmed yet: these are cautious
- * figures from third-party sites, to be replaced with what the API
- * reports. Requests per day reset at midnight in DAILY_RESET_TIME_ZONE.
+ * The free tier's limits for this model and project. Google lists them
+ * only in AI Studio (aistudio.google.com/rate-limit); the API states a
+ * limit only in the 429 it sends when that limit is hit.
+ *
+ * Per minute: 15, confirmed 17 Dec 2026 by a 429 (quota
+ * GenerateRequestsPerMinutePerProjectPerModel-FreeTier). Calls are
+ * spaced 60 s ÷ 15 = 4 s apart.
+ *
+ * Per day: [Check] not confirmed. 500 is a third-party figure; 25
+ * requests on 17 Dec got no per-day 429. A run that hits the real limit
+ * stops cleanly and prints it. Resets at midnight in DAILY_RESET_TIME_ZONE.
  */
-export const REQUESTS_PER_MINUTE = 5;
+export const REQUESTS_PER_MINUTE = 15;
 export const REQUESTS_PER_DAY = 500;
 export const DAILY_RESET_TIME_ZONE = "America/Los_Angeles";
 
