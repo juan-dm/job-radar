@@ -3,7 +3,7 @@
 Source of truth for where the build is. Updated by `/wrap-up` at the end of every session.
 
 **Last updated:** 17 Dec 2026
-**Current step:** 3 (crawler, being watched to 20 Dec) and 4 (AI extraction) alongside: 4a is done, 4b and 4c are next. Step 2's company batches also run alongside. Step 1 is done; step 2 is not (173 of 300–500 companies).
+**Current step:** 3 (crawler, being watched to 20 Dec) and 4 (AI extraction) alongside: 4a and 4b are done; the extraction run after 09:00 CET on 18 Dec, then 4c, are next. Step 2's company batches also run alongside. Step 1 is done; step 2 is not (173 of 300–500 companies).
 
 ## Done
 - Step 1, 20–21 Nov:
@@ -53,20 +53,33 @@ Source of truth for where the build is. Updated by `/wrap-up` at the end of ever
   - `rls_auto_enable()` can no longer be called through the public API (migration; the automatic RLS on new tables still works). Supabase's security check now shows only the intended "RLS on, no policies" notes.
   - 335 tests pass on Node 24; lint, type check and build clean.
 
+- 17 Dec, first real scheduled crawl:
+  - The 16:00 UTC run (`crawl_runs` id 19) read all 143 boards in 3 min: 0 failed, 157 new, 83 changed, 0 reopened, 170 closed. Health at 17:39 CET: last scheduled run 9 min old; failed runs, failing boards and boards not read in 26 h all 0.
+  - The 170 closures were checked for partial feeds: spread over 48 boards (largest OpenAI 14 of ~900, Databricks 12, Adyen 12). Re-reading all 48 feeds found none of the 170 back, and each live feed matched our open count within ±5. Real closures.
+
+- 17 Dec, step 4b (done as a crawler step, not a model tool; decisions.md, two entries):
+  - All 99 open jobs in our countries without a description were on Personio boards whose feed leaves `<jobDescriptions>` empty (Personio 65, LiveEO 16, 7 smaller boards); the posting pages show the text. robots.txt allows it on all 22 Personio boards.
+  - The Personio reader now opens the posting page for those jobs (`fetchDescription`, `readPersonioPage`, new dependency `node-html-parser`): the job's sections plus "About us". `needsDescription` now picks only jobs the feed gave no description for.
+  - Step 4's "uses tools to open the posting" moved to step 8, where the match agent genuinely chooses its searches.
+  - Local crawl of the 9 affected companies: 103 jobs got text (98 of the 99, plus 5 VMRay jobs we can't place), 957–9,659 characters. The one left is Novicap's "Talent Pool": its page has no job sections, so it's tried again on each daily crawl.
+  - Screen after the crawl (`--dry-run`): 40 to read, which is the 28 from before (the 10 waiting and 18 new from today's crawl) plus the 12 Personio jobs first read from the title alone. "About us" added no passes by description (still 0; 1,517 skipped for no early-career words, as before).
+  - Pushed `169ae3c` and `227ee1e`. 341 tests pass on Node 24; lint, type check and build clean. Code review: nothing to fix; its two notes are in decisions.md.
+  - Not checked: that Vercel's deploy of `227ee1e` is Ready (the Vercel connector needs team access approved again). The crawl code it changes runs on Vercel only for Personio boards, next due around 13:00 UTC on 18 Dec.
+
 ## Next action
-1. Step 3, in this order:
-   1. **Check the first real scheduled crawl with `/back-to-work`, after 17:15 CET on 17 Dec.** All 143 boards come due at 15:39–15:42 UTC, just after the 15:30 run (which fires at 15:30:08). So the 16:00 UTC run (17:00 CET) should take them; any it can't start within its 4 minutes go in the 16:30 run. Look for `crawl_runs` rows with `trigger = 'schedule'`, `boards_done` adding up to about 143, `boards_failed` near 0, and the four health numbers.
-   2. **Watch 3 days of runs** (to 20 Dec) with `/back-to-work`'s crawl-health check: `last_scheduled_run` under 1 hour old, and `failed_runs_24h` and `boards_not_read_26h` at 0. Step 3 is done when the crawl runs daily without you and closed jobs disappear within 24 h.
+1. Step 3:
+   1. **Watch 3 days of runs** (to 20 Dec) with `/back-to-work`'s crawl-health check: `last_scheduled_run` under 1 hour old, and `failed_runs_24h` and `boards_not_read_26h` at 0. Step 3 is done when the crawl runs daily without you and closed jobs disappear within 24 h.
+   2. Check in Vercel (Deployments) that `227ee1e` deployed, and after the Personio boards' next scheduled crawl, that `boards_failed` stayed 0.
 
    Also in step 3, while the runs are watched: `check-boards` reuses the crawler's readers.
-2. Step 4, after the crawl check:
-   0. **After 09:00 CET on 18 Dec: `npm run extract`** to read the last 10 jobs (about 2 minutes).
-   1. **4b: open the full posting when fields are missing.** A tool the model can call (own fetch through `lib/crawler/fetch.ts`, robots.txt and user agent, at most 2 opens per job). First targets: the 15 jobs with no description.
-   2. **4c: daily scheduled extraction on Vercel**: `app/api/extract/route.ts`, a schedule in `vercel.json`, `GEMINI_API_KEY` on Vercel (Production, Sensitive). [Check] that the prompt files (`prompt.md`, `frozen.json`, read from disk) are included in the function bundle. At 15 a minute, a 4-minute run reads about 50 jobs (fewer when Gemini answers 503).
-   3. Ideas for a prompt v3, collected, not urgent: accept a full date as start date (job 6014); capture "must be enrolled" in its own field if the "can I apply?" filter needs it.
+2. Step 4:
+   0. **After 09:00 CET on 18 Dec: `npm run extract`** for 40 jobs: the 10 waiting from 4a, 18 new from 17 Dec's crawl, and the 12 Personio jobs read again now that they have text. About 45 requests, about 4 minutes at 15 a minute (longer if Gemini answers 503). Then look at the 12 re-reads: work mode, languages and stack should no longer all be "not stated".
+   1. **4c: daily scheduled extraction on Vercel**: `app/api/extract/route.ts`, a schedule in `vercel.json`, `GEMINI_API_KEY` on Vercel (Production, Sensitive). [Check] that the prompt files (`prompt.md`, `frozen.json`, read from disk) are included in the function bundle. At 15 a minute, a 4-minute run reads about 50 jobs (fewer when Gemini answers 503).
+   2. Ideas for a prompt v3, collected, not urgent: accept a full date as start date (job 6014); capture "must be enrolled" in its own field if the "can I apply?" filter needs it.
 
    Step 4 is done when every job that passes the screen has each field filled or marked "not stated", with 4c keeping it that way daily.
 3. Alongside: batch 2b (Spain top-up from EarlyCareers' list or levels.fyi; the VC boards had only 35 companies with a Spanish office), then more batches to 300–500 companies.
+4. Small, own commit: `npm audit` reports 3 high-severity issues in an old `zod` (below 4.6.6) nested under `@vercel/schedules` → `@vercel/oidc` → `@vercel/cli-config`. `npm audit fix` is offered; check what it changes before applying.
 
 ## Blocking
 - Nothing.
