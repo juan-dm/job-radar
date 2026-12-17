@@ -33,9 +33,12 @@ export const FREE_TIER = true;
  * GenerateRequestsPerMinutePerProjectPerModel-FreeTier). Calls are
  * spaced 60 s ÷ 15 = 4 s apart.
  *
- * Per day: [Check] not confirmed. 500 is a third-party figure; 25
- * requests on 17 Dec got no per-day 429. A run that hits the real limit
- * stops cleanly and prints it. Resets at midnight in DAILY_RESET_TIME_ZONE.
+ * Per day: 500, confirmed 17 Dec 2026 by a 429 (quota
+ * GenerateRequestsPerDayPerProjectPerModel-FreeTier). Resets at
+ * midnight in DAILY_RESET_TIME_ZONE (09:00 in Spain in winter).
+ * Requests made outside `npm run extract` aren't in extraction_runs, so
+ * Google may refuse before our own count reaches 500; the run then
+ * stops cleanly.
  */
 export const REQUESTS_PER_MINUTE = 15;
 export const REQUESTS_PER_DAY = 500;
