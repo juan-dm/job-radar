@@ -86,3 +86,9 @@ One entry per real failure: what happened, the cause, the fix, and what changed 
 - **Cause:** Newer CLIs fetch an OIDC token into `.env.local` as part of linking, and `--yes` skips every question. Run in the repo, it would have written to the `.env.local` that holds our keys (we didn't test whether it overwrites the file or adds to it). `SUPABASE_SECRET_KEY` isn't on Vercel, so `vercel env pull` couldn't bring it back.
 - **Fix:** Nothing to undo. The link was made from a scratch folder on purpose, because the CLI's habit of pulling env files was suspected beforehand.
 - **Prevention:** Run `vercel link` and `vercel env pull` only from a scratch folder outside the repo, then run the other CLI commands (`schedules`, `logs`, `env ls`) from there. Never run them in the repo without first copying `.env.local` somewhere safe.
+
+### 2026-12-17: A hand edit broke a row in `companies.csv`
+- **What happened:** after GitLab's notes were changed with a plain text replace, `check-boards` couldn't read the CSV.
+- **Cause:** the new notes contained a comma, and the field wasn't quoted, so the row had too many columns. The text replace couldn't know the field needed quotes.
+- **Fix:** the row was rewritten with Python's `csv` writer, which adds the quotes. All 188 rows then parsed with 11 columns. The failed run wrote nothing.
+- **Prevention:** change CSV rows only through a CSV writer (`csv.DictWriter` in the batch scripts, `writeCompanies` in `lib/company-csv.ts`), never with a text replace.

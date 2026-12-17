@@ -7,11 +7,11 @@ Apple,apple,https://jobs.apple.com,big_tech,GB|DE,unknown,,,,claude-batch-1,Own 
 SAP,sap,https://jobs.sap.com,big_tech,DE|FR,unknown,,,,claude-batch-1,SAP SuccessFactors; countries guessed
 Booking.com,booking,https://careers.booking.com,big_tech,NL,unknown,,,,claude-batch-1,ATS not identified yet; countries guessed
 ASML,asml,https://www.asml.com/careers,other,NL,unknown,,,,claude-batch-1,ATS not identified yet; countries guessed
-Revolut,revolut,https://www.revolut.com/careers,fintech,GB|ES,unknown,,,,claude-batch-1,Own careers site; countries guessed
+Revolut,revolut,https://www.revolut.com/careers,fintech,GB|ES,unknown,,,,claude-batch-1,Own careers site (refuses bots); countries guessed
 Zalando,zalando,https://jobs.zalando.com,big_tech,DE,unknown,,,,claude-batch-1,ATS not identified yet; countries guessed
-Bloomberg,bloomberg,https://www.bloomberg.com/careers,fintech,GB,unknown,,,,claude-batch-1,ATS not identified yet; countries guessed
-Factorial,factorial,https://factorialhr.com/careers,scale_up,ES,unknown,,,,claude-batch-1,ATS not identified yet; countries guessed
-Cabify,cabify,https://cabify.com/careers,scale_up,ES,unknown,,,,claude-batch-1,ATS not identified yet; countries guessed
+Bloomberg,bloomberg,https://www.bloomberg.com/careers,fintech,GB,unknown,,,,claude-batch-1,"ATS not identified (careers site refuses bots, no board on our systems, 17 Dec); countries guessed"
+Factorial,factorial,https://factorialhr.com/careers,scale_up,ES,unknown,,,,claude-batch-1,"ATS not identified (no careers page found, no board on our systems, 17 Dec); countries guessed"
+Cabify,cabify,https://cabify.com/careers,scale_up,ES,greenhouse,cabify,2026-12-17T19:15:24.401Z,27,claude-batch-1,board from a live job link (careers.theventure.city); board lists only Latin American jobs (17 Dec); countries guessed
 bunq,bunq,https://www.bunq.com/careers,fintech,NL,unknown,,,,claude-batch-1,ATS not identified yet; countries guessed
 Picnic,picnic,https://picnic.app/careers,scale_up,NL|DE,unknown,,,,claude-batch-1,ATS not identified yet; countries guessed
 Adyen,adyen,https://careers.adyen.com,fintech,GB|DE|FR|NL,greenhouse,adyen,2026-12-17T19:11:49.267Z,220,claude-batch-1,
@@ -35,7 +35,7 @@ Miro,miro,https://miro.com/careers,scale_up,NL|DE,greenhouse,realtimeboardglobal
 Figma,figma,https://www.figma.com/careers,us_eu_office,GB|DE|FR,greenhouse,figma,2026-12-17T19:12:06.164Z,157,claude-batch-1,
 MongoDB,mongodb,https://www.mongodb.com/careers,us_eu_office,GB|ES|DE|FR,greenhouse,mongodb,2026-12-17T19:12:07.195Z,450,claude-batch-1,
 Elastic,elastic,https://www.elastic.co/careers,us_eu_office,GB|ES|DE|FR|NL,greenhouse,elastic,2026-12-17T19:12:08.172Z,310,claude-batch-1,
-Glovo,glovo,https://jobs.glovoapp.com,scale_up,ES,unknown,,,,claude-batch-1,ATS not identified yet; countries guessed
+Glovo,glovo,https://jobs.glovoapp.com,scale_up,ES,unknown,,,,claude-batch-1,"ATS not identified (careers pages rendered in the browser, no board on our systems, 17 Dec); countries guessed"
 Doctolib,doctolib,https://careers.doctolib.com,scale_up,DE|FR|NL,ashby,doctolib,2026-12-17T19:12:09.155Z,119,claude-batch-1,
 Trade Republic,trade-republic,https://traderepublic.com/careers,fintech,GB|DE|FR,greenhouse,traderepublicbank,2026-12-17T19:12:10.177Z,36,claude-batch-1,
 Wayve,wayve,https://wayve.ai/careers,ai_startup,GB|DE,ashby,wayve,2026-12-17T19:12:11.115Z,138,claude-batch-1,
@@ -172,3 +172,18 @@ Akirolabs,akirolabs,https://akirolabs.com,other,DE,smartrecruiters,Akirolabs,202
 Packmatic,packmatic,https://packmatic.io,other,DE,lever,Packmatic,2026-12-17T19:14:36.253Z,10,vc:jobs.hvcapital.com,facts: VC board profile
 Degura,degura,https://degura.de,fintech,DE,workable,degura,2026-12-17T19:14:36.450Z,5,vc:jobs.b2venture.vc,"facts: Wikidata Q114979031; category borderline: company pension plans, counted as insurance"
 voize,voize,https://voize.de,ai_startup,GB|DE|FR,ashby,voize,2026-12-17T19:14:37.400Z,40,vc:jobs.hvcapital.com,facts: Wikidata Q31871557
+Bitpanda,bitpanda,https://www.bitpanda.com,fintech,ES|DE,greenhouse,bitpanda,2026-12-17T19:15:28.224Z,26,research-doc,facts: Wikidata Q109391386; board found by name on the Greenhouse feed (careers page rendered in the browser)
+Airbnb,airbnb,https://www.airbnb.com,us_eu_office,GB|ES|DE|FR|NL,greenhouse,airbnb,2026-12-17T19:15:29.229Z,178,research-doc,facts: Wikidata Q63327; board from a live job link (careers.airbnb.com)
+GitLab,gitlab,https://about.gitlab.com,us_eu_office,GB|ES|DE|FR|NL,greenhouse,gitlab,2026-12-17T19:16:13.873Z,237,research-doc,"facts: Wikidata Q55589254; board found by name on the Greenhouse feed (the careers page links only to gitlabcrm, a talent-pool board named GitLab Prospects)"
+Okta,okta,https://www.okta.com,us_eu_office,GB|DE,greenhouse,okta,2026-12-17T19:15:31.248Z,338,research-doc,facts: Wikidata Q55627388; board from a live job link (okta.com)
+Pleo,pleo,https://www.pleo.io,fintech,GB|ES|DE|NL,ashby,pleo,2026-12-17T19:15:32.172Z,22,research-doc,facts: Wikidata Q142235993; board from a live job link (pleo.io)
+Salesforce,salesforce,https://www.salesforce.com,big_tech,ES,unknown,,,,research-doc,"ATS not identified (careers pages rendered in the browser, no board on our systems, 17 Dec); facts: Wikidata Q941127; countries guessed"
+Nvidia,nvidia,https://www.nvidia.com,big_tech,ES,unknown,,,,research-doc,"ATS not identified (jobs.nvidia.com robots.txt blocks bots); category borderline: chips, counted as consumer hardware and software; facts: Wikidata Q182477; countries guessed"
+Oracle,oracle,https://www.oracle.com,big_tech,ES,unknown,,,,research-doc,Oracle Recruiting Cloud (eeho.fa.us2.oraclecloud.com); facts: Wikidata Q19900; countries guessed
+IBM,ibm,https://www.ibm.com,big_tech,ES,unknown,,,,research-doc,ATS not identified (careers search rendered in the browser); facts: Wikidata Q37156; countries guessed
+Cisco,cisco,https://www.cisco.com,big_tech,ES,unknown,,,,research-doc,Phenom (jobs.cisco.com); category borderline: networking hardware and software; facts: Wikidata Q173395; countries guessed
+HP,hp,https://www.hp.com,big_tech,ES,unknown,,,,research-doc,Eightfold (jobs.hp.com); facts: Wikidata Q21404084; countries guessed
+AstraZeneca,astrazeneca,https://www.astrazeneca.com,other,ES,unknown,,,,earlycareers,Eightfold (careers.astrazeneca.com); intern evidence: AI and data science internship in Barcelona; facts: Wikidata Q731938; countries guessed
+Johnson & Johnson,johnson-and-johnson,https://www.jnj.com,us_eu_office,ES,unknown,,,,earlycareers,Workday (jj.wd5.myworkdayjobs.com); intern evidence: AI/ML/data science intern in Madrid and Barcelona; facts: Wikidata Q333718; countries guessed
+Mango,mango,https://www.mango.com,other,ES,unknown,,,,earlycareers,ATS not identified (jobs.mango.com refuses bots); intern evidence: agentic AI engineer intern near Barcelona; facts: Wikidata Q136503; countries guessed
+Siemens,siemens,https://www.siemens.com,other,ES|DE,unknown,,,,earlycareers,Avature (jobs.siemens.com); intern evidence: software and AI intern in Barcelona and Madrid (Siemens Digital Industries Software); facts: Wikidata Q81230; countries guessed
