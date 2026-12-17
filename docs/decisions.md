@@ -360,3 +360,38 @@ One entry per significant decision: what was decided, the options considered, an
   - Cabify's Greenhouse board lists only Latin American jobs (Bogotá, Santiago, Lima), so it's verified but keeps ES as a guess. Its Spanish jobs are posted somewhere we haven't found.
 - **Result:** the 6 new readable boards have 828 open jobs, 130 in our countries (ES 42). By title, only 6 of those 130 are early-career: 5 Airbnb internships in France and 1 Bitpanda job in Spain. So Spain's gap won't close from these sources. The big Spanish employers on our list (Glovo, Factorial, Cabify's Spanish jobs, Revolut) run their own careers sites or use systems we can't read. Tucuvi's jobs are on Factorial's built-in job system, which may be common among Spanish startups. **[Check]** whether it has a public feed.
 - **Board refresh before the batch:** `check-boards` re-read the 143 existing boards first, in a separate commit, so the batch's diff shows only the new and changed rows. Four companies' countries changed to match their live feeds: GoCardless +FR, N26 −FR, Mollie −DE, Plancraft now DE only.
+
+### 2026-12-17: No reader for a new job system yet; Workday is first if one is built
+- **Decision:** build no reader for Amazon, Google, Microsoft (Eightfold) or Workday now. Two companies thought to be on unreadable systems were on ones we read, so they were added instead: Mistral AI (Ashby `mistral.ai`, 291 jobs, 4 Paris AI internships) and bunq (Recruitee `bunq`, 20 jobs). If a reader is built later, Workday comes first. **Re-check Workday in Aug–Sep 2027, when internships are posted.**
+- **Options considered:** a reader for each of the four systems; none for now plus the two boards on systems we read.
+- **What each system allows** (read 17 Dec 2026; counts are early-career jobs in our 5 countries that day):
+
+  | System | Data access | robots.txt | Terms | Early-career jobs |
+  |---|---|---|---|---|
+  | Amazon (amazon.jobs) | Undocumented JSON search (`search.json`) | Allows it (only `/internal` blocked) | **Forbidden.** The site's legal link leads to Amazon's A to Z Conditions of Use, whose licence excludes "any collection or use of any job postings, descriptions, or benefits-related information" and "any use of data mining, robots, or similar data gathering and extraction tools" | 326 by title; 51 in our role families (GB 18, ES 12, DE 11, FR 7, NL 3), mostly 2027 internships |
+  | Google Careers | No API: results are HTML with the data embedded | First page allowed, later pages (`?page=`) disallowed | Automated access is limited only where robots.txt says no | About 10 (intern and early levels) |
+  | Microsoft (Eightfold) | JSON search (`/api/pcsx/search`) | Explicitly allowed (`Allow: /api/pcsx`) | Microsoft's site terms: "personal and non-commercial use"; nothing on robots | UK 58 jobs (0 intern, 4 entry); FR 5 entry (data-centre and warehouse); NL 1 entry |
+  | Workday | JSON search per career site (`/wday/cxs/<tenant>/<site>/jobs`) and a sitemap per site | Set per company: Salesforce and J&J allow their sites; **ASML disallows its main site** | Workday's site terms ban "data mining, robots" on its Sites, but career sites don't link to those terms | Salesforce: 172 jobs here, 0 early-career (its two early-career sites: 0 here). J&J, Visa and Nvidia: no count |
+
+- **Rate limits:** Microsoft's API answered 429 to about half our requests, even at one every 30 s. Workday's `wd5` hosts (J&J, Visa, Nvidia) answered 429 even to robots.txt; `wd12` (Salesforce) answered normally at one a second.
+- **Ranking, early-career jobs gained per hour of work** (hours are **[Estimate]**s and include tests and `check-boards` support; "peak" is when big tech posts internships, about Aug–Nov **[Estimate]**):
+  1. Mistral and bunq boards on readers we have: 4 jobs in 15 min, about 16 an hour. Done.
+  2. Workday reader: 0 now, 20–40 at peak **[Estimate]**, 6–8 h. About 3–6 an hour at peak.
+  3. Eightfold reader (Microsoft, Nvidia, HP, AstraZeneca): about 0 now, 10–25 at peak **[Estimate]**, 5 h. About 2–5 an hour at peak, with harsh rate limits.
+  4. Google: about 10 now, 5 h, about 2 an hour, and reading HTML breaks the "public feeds and APIs only" rule.
+  - Amazon would be about 17 an hour (51 jobs, 3 h), but its terms forbid it. The only way in would be written permission from Amazon.
+- **Why:** Amazon has the only real volume, and its terms forbid collecting postings. Google has no feed. Microsoft and Workday show almost no early-career jobs in our countries in December, and both rate-limit our bot hard. Workday is first for later because it's the most common system among big European employers **[Estimate]**, returns structured JSON, and each company states its own robots rules.
+- **Before a Workday reader is built:**
+  1. Count early-career jobs on 10–15 more Workday companies in our countries.
+  2. Test whether the `wd5` 429s also hit requests from Vercel, which shares its outgoing addresses with many other sites.
+  3. Make the reader honour each company's site-level robots rules (ASML disallows `/ASMLEXT1/`) for that site's API path too.
+- **The 14 `unknown` rows, identified** (system now in each row's notes):
+  - On systems we read: Mistral AI (Ashby) and bunq (Recruitee), now added.
+  - Workday: Salesforce, Visa, ASML.
+  - Eightfold and Workday: Nvidia.
+  - Avature: IBM, and Bloomberg **[Check]** by hand.
+  - SmartRecruiters, whose robots.txt blocks our bot: Glovo (under Delivery Hero) and Mango.
+  - Own careers sites: Zalando (with its own jobs API) and Picnic.
+  - Factorial: no careers page found, and its own job-page hosts (`*.factorialhr.com`) disallow every bot. So no Factorial reader is possible; this answers the batch 3a **[Check]**.
+  - Booking.com: iCIMS for internal moves. Its public site didn't answer our bot, so its system is a **[Check]** by hand: open any job's Apply link.
+- **Spain:** the gap stays. Glovo and Mango are on SmartRecruiters, Factorial blocks bots, and Amazon's 12 Spanish jobs are off-limits.
