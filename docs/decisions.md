@@ -225,3 +225,58 @@ One entry per significant decision: what was decided, the options considered, an
   - Its package.json has no license field. Being a dependency is fine (we don't copy or change its code), but worth knowing.
   - It adds 19 packages through `@vercel/oidc`, which the package uses to call Vercel's Schedules API.
   - `npm audit` reports 3 high warnings: `@vercel/cli-config` (under `@vercel/oidc`) pins `zod` 4.1.11, which can use up memory checking oversized input (GHSA-mrhx-c7xc-m3w5). Accepted, because our function never runs that code. zod is loaded when the route imports the package, but it only checks data inside the functions that read the Vercel CLI's own config files on disk. Those run only on the way to an OIDC token (`getVercelOidcToken`), which only the Schedules API client asks for (`SchedulesClient.getToken`); our route never uses that client. `handleSchedule` reads request headers and nothing else. Checked in the installed code (`@vercel/schedules` 0.0.4), not by running it. Options considered: an npm `overrides` entry forcing a newer zod onto a package that pins its version (could break it, in code we can't test locally); dropping the package and parsing the scheduler's headers ourselves (copying a beta protocol that may change). Revisit when `@vercel/schedules` moves to a fixed `@vercel/oidc`.
+
+### 2026-12-17: AI extraction on Gemini's free tier, provider and model in one config file
+- **Decision:** step 4 reads listings with Google's Gemini API on the free tier, model `gemini-3.5-flash-lite`, through Google's official SDK (`@google/genai`). Provider, model, thinking level, rate limits and prices live in `lib/extract/config.ts`. The extraction code calls the model through one small interface (`lib/extract/llm.ts`); only `lib/extract/llm-gemini.ts` knows about Gemini. Step 5 can compare other models (`gemini-3.8-flash`, a paid model) by adding one file and changing the config. Every stored answer records provider, model and prompt version.
+- **Options considered:** Claude Opus 5.5 (estimated ~$8 for the first ~290 jobs, then ~$4–12 a month); Claude Sonnet 5.5 (~$4 first pass) or Haiku 5.5 (~$0.20 first pass); Gemini 3.8 Flash free tier; Gemini 3.5 Flash-Lite free tier; Groq's free tier.
+- **Why:** this project has no budget for API costs. Google doesn't publish free-tier limits in its docs: they're shown only in AI Studio, apply per Google Cloud project, and the daily count resets at midnight Pacific time (09:00 CET). Third-party sites (unconfirmed) give 3.8 Flash about 5 requests a minute and 20 a day: the first pass would take ~15 days, and one 250-listing eval run in step 5 ~13 days. They give 3.5 Flash-Lite about 500 a day, enough for the first pass in one day and for eval runs. 3.8 Flash stays a step 5 comparison.
+- **[Check]** on the first real run (`--limit 5`): confirm the real limits from the API's answers or its 429 errors, and put them in `config.ts`. If Flash-Lite's real daily limit is under ~100, stop and compare Groq's free tier and a paid model, with numbers.
+- **Keeping it at $0:** the API key was made in AI Studio in a Google Cloud project with no billing account. Google's terms say a project with active Cloud Billing makes the API "Paid Services".
+- **Cost still logged** (CLAUDE.md rule): `cost_usd` is 0 on the free tier, and `list_cost_usd` records what the paid tier would have charged for the same tokens, from the prices in `config.ts`. Flash-Lite on 17 Dec 2026: $0.30 per 1M input tokens, $2.50 per 1M output tokens, with thinking tokens billed as output.
+- **`generateContent`, not the Interactions API:** Google's newer docs show a new "Interactions API". `generateContent` is still fully supported, stores nothing on Google's side for later, and has the most examples, so it's easier to read and explain.
+
+### 2026-12-17: Gemini's free tier gets only public job listings, never user data
+- **Decision:** only public job listings go to the free tier. User data (CVs and profiles in step 8, anything a user types) never does. Email addresses and phone numbers are removed from a listing before it's sent (`lib/extract/redact.ts`).
+- **Options considered:** free tier for everything; a paid tier for everything; the free tier only for public listings.
+- **Why:** on the free tier, Google's pricing page says content is "used to improve our products". The Gemini API terms (effective 23 Mar 2026) add that "human reviewers may read, annotate, and process your API input and output". Job listings are already public, so that costs us nothing. A CV is personal data.
+- **What else the terms say:**
+  - "If you're in the European Economic Area, Switzerland, or the United Kingdom, the terms under 'How Google uses Your Data' in 'Paid Services' apply to all Services, including Google AI Studio and unpaid quota in the Gemini API". So Google says it doesn't use our inputs to improve its products. We don't rely on that: terms change, and the rule above costs nothing to keep.
+  - "You may use only Paid Services when making API Clients available to users in the European Economic Area, Switzerland, or the United Kingdom." Step 8's match agent lets users trigger the model, so it needs a paid tier whatever the provider. Step 4 is a background job that we run; users only see the stored results. Our reading is that this is allowed. **[Check]** before going public (step 6): read the terms again.
+  - "Do not submit sensitive, confidential, or personal information to the Unpaid Services." Some listings name a recruiter and give an email address or phone number, so those are removed first. Names stay in: the company published them, and finding names reliably would take the AI itself. Known gap.
+
+### 2026-12-17: Which jobs the AI reads: a keyword screen first
+- **Decision:** the extraction reads open jobs in our 5 countries that pass a keyword screen (`lib/extract/candidates.ts`; word lists in `lib/early-career.ts`). The rules, in order:
+  1. an early-career word in the title (intern, Werkstudent, stagiaire, prácticas, junior, Jr., Associate Product Manager…): read;
+  2. the board itself tags the job entry level, internship or student (`jobs.seniority`): read;
+  3. a senior word in the title (senior, lead, head, manager, director, Leiter, responsable…): skip;
+  4. an early-career phrase in the description (internship, new grad, recent graduate, Berufseinsteiger, jeune diplômé, recién graduado, stagiair, 0–2 years…): read;
+  5. none of these: skip.
+  A job already read is read again only when its description or the prompt version changes.
+- **Options considered:** read all 10,170 jobs; all 4,067 open jobs in our countries; title words only; this screen.
+- **Why:** on 17 Dec, 4,067 open jobs in our countries, of which 293 pass (240 by title, 20 by the board's tag, 33 by description; 15 have no description yet). 2,248 are skipped for a senior title and 1,526 for having no early-career words. To read by country: DE 153, FR 66, ES 34, GB 32, NL 20. At ~500 requests a day the screened jobs fit in one day; all 4,067 would take over a week.
+  - Rule 2 adds roles the board tags as entry level whose titles don't say so (Sales and Business Development Representatives, Founders Associate).
+  - Rule 3 exists because senior descriptions mention the interns or working students the person will manage. In the 17 Dec data, all 66 jobs with a senior title and an early-career phrase in the description were senior roles.
+  - Rule 4's phrases are narrower than the title words. "Graduate" alone matched "graduated in computer science", Spanish "prácticas" matched "buenas prácticas" (best practices), and Dutch "starter" matched "self-starter", so each needs a longer phrase. About half of rule 4's 33 passes are real early-career roles (ten "Orbit Program" associate roles, a Formula Student programme, a Founder Associate, an apprentice). The rest are noise that the AI will label "other", e.g. a company doctor whose listing says "jeune diplômé".
+- **What "done" means for step 4:** every job that passes the screen has each field filled or marked "not stated".
+- **Risk:** a plain "Software Engineer" open to juniors is skipped. **[Check]** in step 5: hand-label a random sample of skipped jobs to measure what the screen misses, and widen it if needed.
+- **Not stored:** the screen is worked out again on every run, because the word lists may change. It downloads only the descriptions rules 1–3 can't decide (about 1,600 jobs, ~10 MB; the dry run takes ~6 s). Fine for a daily run; revisit if runs become more frequent.
+
+### 2026-12-17: Extraction results in their own tables
+- **Decision:** two new tables. `job_extractions` has one row per job, prompt version and model (key: `job_id, prompt_version, provider, model`): the fields, which description it read (its hash), tokens and cost, or the error if reading it failed. `extraction_runs` has one row per run: jobs done and failed, API requests, tokens, cost, and why it stopped early. Both are internal for now: RLS on, no policy and no grant, like `crawl_state`.
+- **Options considered:** new columns on `jobs`; one JSON column holding all fields; typed columns in a new table.
+- **Why:**
+  - The crawler owns `jobs`; the extraction writes its own table.
+  - One row per prompt version and model keeps the old answers when either changes, so step 5 can compare them, and switching the model in `config.ts` reads the jobs again. The first migration keyed rows by prompt version only; the code review caught it before any row was written, and a second migration (`20261217134606`) added provider and model to the key.
+  - Typed columns with CHECK lists make the database refuse a value outside the list (like `level = 'senior'`), and step 6's filters (graduation year, language, visa) query plain columns.
+- **How to read a row:** "not stated" is null, an empty list, or `'not_stated'`. A job with no row hasn't been read. A row with `error` set is a failed read; it stays, so a job that keeps failing doesn't use up the daily limit on every run.
+- **Which failures get a row:** only ones about the job itself, such as a reply that fails the schema twice. Rate limits (429), timeouts and server errors are about the provider, not the job: they get no row, so the job is tried again on the next run. Saving them would skip the job until its description changed.
+- **Daily limit:** `extraction_runs.requests` counts every call to the model, retries included. Before each call, a run adds these up since the provider's daily reset.
+- Step 6 will let the public key read the field columns, not the token and cost columns.
+
+### 2026-12-17: Prompt versions are frozen folders
+- **Decision:** each prompt version is a folder, `lib/extract/prompts/v1/`, holding the instructions (`prompt.md`) and the output schema (`schema.ts`, written with zod). Once a version has been used, it's never edited: a change becomes a new folder (`v2/`). `config.ts` names the current version.
+- **Options considered:** one prompt file edited in place (history only in git); prompts stored in the database; frozen folders.
+- **Why:**
+  - Every stored answer must be traceable to the exact instructions that produced it.
+  - Step 5 must be able to run any version again on the labelled listings and compare. A test will fail if a frozen version's files change.
+  - The Python eval scripts will only read a results file written by `npm run extract`, so there's one extractor and no copy of the prompt in Python.
