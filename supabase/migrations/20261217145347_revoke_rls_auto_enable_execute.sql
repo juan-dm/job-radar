@@ -1,0 +1,14 @@
+-- rls_auto_enable() is the function behind the `ensure_rls` event trigger:
+-- whenever a table is created in public, it switches Row Level Security on.
+-- It wasn't made by our migrations: it was already there, owned by postgres
+-- (most likely Supabase's "automatically enable RLS" option at setup).
+--
+-- It's SECURITY DEFINER (runs with its owner's rights) and sits in public,
+-- which the REST API exposes, so anyone with the public key could call it
+-- at /rest/v1/rpc/rls_auto_enable. Harmless (no input; it can only turn RLS
+-- on, and called by hand it finds no new table), but Supabase's security
+-- advisor warns about it twice (lints 0028 and 0029). Nobody needs to call
+-- it: the event trigger runs it, and Postgres doesn't check EXECUTE rights
+-- when an event trigger fires. Checked before and after this change by
+-- creating a throwaway table in a rolled-back transaction (docs/decisions.md).
+revoke execute on function public.rls_auto_enable() from public, anon, authenticated;
