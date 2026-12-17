@@ -83,6 +83,7 @@ async function realRun(db: ReturnType<typeof createAdminClient>, limit: number |
   );
   const started = Date.now();
   const summary = await runExtraction(db, { trigger: "manual", limit, log: (line) => console.log(line) });
+  if (!summary) return; // runExtraction said why: another run is still going
   const minutes = ((Date.now() - started) / 60_000).toFixed(1);
   const { usage } = summary;
 

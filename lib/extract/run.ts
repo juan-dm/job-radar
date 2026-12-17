@@ -37,6 +37,8 @@ type StopReason = "daily_limit" | "rate_limit" | "time_limit";
 
 export type ExtractOptions = {
   trigger: "schedule" | "manual";
+  /** The scheduler's ID for this run. A run whose ID is already logged does nothing. */
+  executionId?: string;
   /** Read at most this many jobs. */
   limit?: number;
   /** Stop starting new jobs this many milliseconds after the run starts. */
@@ -71,6 +73,14 @@ export type ExtractSummary = {
 /** Jobs whose text is loaded from the database at a time. */
 const LISTINGS_PER_QUERY = 50;
 
+/**
+ * A run that hasn't finished counts as still going if it wrote its counts
+ * this recently. It writes after every job; a scheduled run's jobs all end
+ * within its 270 s limit. A crashed or stopped run (Ctrl-C) stops counting
+ * as going after this long.
+ */
+const RUN_ALIVE_MS = 6 * 60_000;
+
 /** The model named in config.ts, with its API key. The key is read here and never printed. */
 function createLlm(): Llm {
   switch (PROVIDER) {
@@ -81,13 +91,24 @@ function createLlm(): Llm {
   }
 }
 
-export async function runExtraction(db: SupabaseClient, options: ExtractOptions): Promise<ExtractSummary> {
+/**
+ * Returns null, having done nothing, when another run is still going (two
+ * at once would read the same jobs and share the per-minute limit) or when
+ * the scheduler delivers a run that already ran.
+ */
+export async function runExtraction(db: SupabaseClient, options: ExtractOptions): Promise<ExtractSummary | null> {
   const started = Date.now();
   const log = options.log ?? (() => {});
   // A real run must use a frozen prompt: stored answers have to stay traceable to the exact text.
   const problem = frozenProblem(PROMPT_VERSION);
   if (problem) throw new Error(problem);
   const prompt = loadPrompt(PROMPT_VERSION);
+
+  const going = await runGoing(db);
+  if (going) {
+    log(`Run ${going.id} (${going.trigger}) is still going; not starting another.`);
+    return null;
+  }
 
   // Every reply's tokens count towards the run, including tries that later fail.
   let usage = NO_USAGE;
@@ -113,7 +134,11 @@ export async function runExtraction(db: SupabaseClient, options: ExtractOptions)
   });
   log(`${todo.length} of ${candidates.length} jobs to read; ${usedToday} of ${REQUESTS_PER_DAY} requests already used today`);
 
-  const runId = await startRun(db, options.trigger);
+  const runId = await startRun(db, options.trigger, options.executionId ?? null);
+  if (runId === null) {
+    log(`Run ${options.executionId} already ran; nothing to do.`);
+    return null;
+  }
   const summary: ExtractSummary = {
     runId,
     toRead: candidates.length,
@@ -298,12 +323,32 @@ async function requestsSince(db: SupabaseClient, since: Date): Promise<number> {
   return (data as { requests: number }[]).reduce((sum, run) => sum + run.requests, 0);
 }
 
-async function startRun(db: SupabaseClient, trigger: ExtractOptions["trigger"]): Promise<number> {
+/** The newest run that hasn't finished and wrote its counts in the last RUN_ALIVE_MS, if any. */
+async function runGoing(db: SupabaseClient): Promise<{ id: number; trigger: string } | null> {
   const { data, error } = await db
     .from("extraction_runs")
-    .insert({ trigger, provider: PROVIDER, model: MODEL, prompt_version: PROMPT_VERSION })
+    .select("id, trigger")
+    .is("finished_at", null)
+    .gte("updated_at", new Date(Date.now() - RUN_ALIVE_MS).toISOString())
+    .order("id", { ascending: false })
+    .limit(1);
+  throwIf(error, "checking for a run still going");
+  return (data as { id: number; trigger: string }[])[0] ?? null;
+}
+
+/** Logs the run's start. Null if this execution ID is already logged: the scheduler delivered the run twice. */
+async function startRun(
+  db: SupabaseClient,
+  trigger: ExtractOptions["trigger"],
+  executionId: string | null,
+): Promise<number | null> {
+  const { data, error } = await db
+    .from("extraction_runs")
+    .insert({ trigger, execution_id: executionId, provider: PROVIDER, model: MODEL, prompt_version: PROMPT_VERSION })
     .select("id")
     .single();
+  // 23505 is Postgres's "unique violation": execution_id is unique.
+  if (error?.code === "23505") return null;
   throwIf(error, "logging the start of the run");
   return (data as { id: number }).id;
 }
@@ -311,12 +356,14 @@ async function startRun(db: SupabaseClient, trigger: ExtractOptions["trigger"]):
 /**
  * Writes the run's counts so far. Called after every job, so the requests
  * and cost are logged even if the process dies mid-run, and a run that
- * starts meanwhile counts them towards the daily limit.
+ * starts meanwhile counts them towards the daily limit and sees this one
+ * is still going (updated_at).
  */
 async function updateRun(db: SupabaseClient, summary: ExtractSummary, error: string | null, finished = false) {
   const { error: writeError } = await db
     .from("extraction_runs")
     .update({
+      updated_at: new Date().toISOString(),
       jobs_done: summary.jobsDone,
       jobs_failed: summary.jobsFailed,
       requests: summary.requests,
