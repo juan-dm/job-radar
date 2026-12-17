@@ -3,7 +3,7 @@
 Source of truth for where the build is. Updated by `/wrap-up` at the end of every session.
 
 **Last updated:** 17 Dec 2026
-**Current step:** 3 (crawler, being watched to 20 Dec) and 4 (AI extraction) alongside: 4a, 4b and 4c are built and live; next is checking that the 09:30 CET scheduled run on 18 Dec read the jobs still waiting. Step 2 also runs alongside (188 of 300–500 companies): batch 3a (Spain) is done. Batch 3b (UK) is on hold while we find which job systems we can't read yet would add the most early-career jobs. Step 1 is done.
+**Current step:** 3 (crawler, being watched to 20 Dec) and 4 (AI extraction) alongside: 4a, 4b and 4c are built and live. Next: check that the 09:30 CET scheduled run on 18 Dec read the jobs still waiting, then step 5 (evals). Step 2 is done for now: 188 companies, 159 with verified boards. The next growth is in Aug–Sep 2027, when internships are posted. Step 1 is done.
 
 ## Done
 - Step 1, 20–21 Nov:
@@ -103,35 +103,47 @@ Source of truth for where the build is. Updated by `/wrap-up` at the end of ever
   - **Conclusion:** Spain's early-career roles sit mostly at big companies on their own systems, so more names from these sources won't close the gap. Batch 3b is on hold.
   - Build and lint clean. Code review had one must-fix: J&J's category, `other` → `us_eu_office`. Fixed. Pushed.
 
-## Next action
-1. Step 2, the next task: **find which job systems we can't read yet would add the most early-career jobs**, Spain first, then the UK.
-   1. Identify the system for the 14 `unknown` rows that have none noted: Booking.com, ASML, Zalando, Bloomberg, Factorial, bunq, Picnic, Glovo, Mistral AI, Salesforce, Nvidia, IBM, Mango, Visa.
-      - Use the apply link of one job on each careers page.
-      - Where the page refuses bots or loads in the browser, check by hand in a browser.
-   2. For each system (Workday, Eightfold, Phenom, Avature, SuccessFactors, Oracle Recruiting Cloud, Factorial's job pages, companies' own sites, SmartRecruiters):
-      - Does it have a public feed or API?
-      - Does its robots.txt let our bot in?
-      - Factorial: Tucuvi's jobs are on it, and it may be common among Spanish startups.
-   3. Count the early-career roles in our 5 countries (ES and GB first) at the companies on each system, from their public job search. Rank the systems by how many early-career jobs a reader would add.
-   4. Write the ranking and a recommendation in decisions.md. Building a reader for a new system is Juan's decision: CLAUDE.md lists 8 systems.
+- 17 Dec, night: which job systems we can't read yet would add the most early-career jobs (step 2; decisions.md, "No reader for a new job system yet"):
+  - The 14 `unknown` rows identified (systems in their notes). Two were on systems we read and are added:
+    - Mistral AI: Ashby `mistral.ai`, 291 jobs, 4 Paris AI internships.
+    - bunq: Recruitee `bunq`, 20 jobs.
+    - Both verified by `check-boards` and loaded: Supabase has 188 companies, 159 verified, 26 `unknown`.
+  - Checked the feeds, robots.txt and terms of Amazon, Google, Microsoft (Eightfold) and Workday. No reader is built:
+    - Amazon's terms forbid collecting job postings, though it had the most jobs: 51 early-career in our role families.
+    - Google has no feed, and its robots.txt blocks result pages after the first.
+    - Microsoft and Workday show almost no early-career jobs in our countries in December, and rate-limit our bot hard.
+  - If a reader is built later, Workday is first. **Re-check Workday in Aug–Sep 2027**, when internships are posted.
+  - Three requests went where robots.txt or terms said no (Factorial 2, ASML 1, Amazon 21; what-broke.md). New hard rule in `CLAUDE.md`: before the first request to any new site, read its robots.txt and terms; if either forbids it, make no request.
+  - The scraped Amazon titles were deleted from the scratch folder.
+  - Local setup: this Mac's shell defaulted to Node 20, so `npm run extract` failed until it ran on Node 24. Fix: `nvm alias default 24`.
 
-   Batch 3b (UK) waits for this. Its sources: Octopus Ventures (179 companies), MMC (82), JamJar (67), Accel. The batch 3 scripts are in `private/batch3-scripts/`.
-2. Step 4, first thing on 18 Dec, after about 09:50 CET: **check the 09:30 CET run read the 40 jobs** (37 left after tonight's test run).
+## Next action
+1. Step 4, first thing on 18 Dec, after about 09:50 CET: **check the 09:30 CET run read the 40 jobs** (37 left after the 17 Dec test run; the dry run showed 46 waiting at 20:35 CET, new jobs from the evening crawl included).
    1. `/back-to-work`: `last_scheduled_extraction` around 08:30–08:45 UTC, `failed_extraction_runs_24h` 0, and "To read" near 0 (plus any new jobs from the morning's crawls).
    2. In `extraction_runs`: the 09:30 run's `jobs_done`, `requests`, `stop_reason` (null if it finished, `time_limit` if more than about 60 requests were needed), and the night runs' `daily_limit` stops.
    3. Look at the 12 Personio jobs read again now that they have text: work mode, languages and stack should no longer all be "not stated".
    4. Ideas for a prompt v3, collected, not urgent: accept a full date as start date (job 6014); capture "must be enrolled" in its own field if the "can I apply?" filter needs it.
 
    Step 4 is done when every job that passes the screen has each field filled or marked "not stated", with 4c keeping it that way daily.
+2. Step 5 (evals), once step 4 is done: **plan first, no code until Juan's OK.**
+   - Which 250 listings to hand-label (50 per country, mixed languages) and how to pick them.
+   - Where the labels live and in what format.
+   - What the Python scoring script in `evals/` reports per field.
+   - Target from the build plan: ≥90% on level and role family **[Estimate]**.
 3. Step 3:
    1. **Watch 3 days of runs** (to 20 Dec) with `/back-to-work`'s crawl-health check: `last_scheduled_run` under 1 hour old, and `failed_runs_24h` and `boards_not_read_26h` at 0. Step 3 is done when the crawl runs daily without you and closed jobs disappear within 24 h.
    2. After the Personio boards' next scheduled crawl (around 13:00 UTC on 18 Dec, the first with the page reader on Vercel), check `boards_failed` stayed 0.
-   3. The 6 boards from batch 3a, all new to the crawler: check the first scheduled run that reads them.
-      - The six: Airbnb 178 jobs, Okta 338, GitLab 237, Bitpanda 26, Pleo 22, Cabify 27.
+   3. The 8 boards new to the crawler: check the first scheduled run that reads them.
+      - The six from batch 3a: Airbnb 178 jobs, Okta 338, GitLab 237, Bitpanda 26, Pleo 22, Cabify 27.
+      - The two from 17 Dec night: Mistral AI 291, bunq 20.
       - `boards_failed` should be 0, and the run should end inside its time limit.
-      - "To read" grows by a few jobs.
+      - "To read" grows by a few jobs (Mistral's 4 Paris internships among them).
 
    Also in step 3, while the runs are watched: `check-boards` reuses the crawler's readers.
+4. Aug–Sep 2027, when internships are posted:
+   - Re-check Workday: decisions.md lists the three checks to do before building a reader.
+   - Grow the company list again. Batch 3b (UK) sources: Octopus Ventures (179 companies), MMC (82), JamJar (67), Accel. The batch 3 scripts are in `private/batch3-scripts/`.
+   - Two [Check]s by hand: Booking.com's public jobs system (open any job's Apply link) and Bloomberg's Avature site.
 
 ## Blocking
 - Nothing.
