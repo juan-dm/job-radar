@@ -3,6 +3,9 @@
   "functions": {
     "app/api/crawl/route.ts": {
       "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    },
+    "app/api/extract/route.ts": {
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
     }
   },
   "schedules": {
@@ -11,6 +14,12 @@
       "timezone": "UTC",
       "jitter": 15,
       "function": "api/crawl"
+    },
+    "extract": {
+      "schedule": "30 */3 * * *",
+      "timezone": "America/Los_Angeles",
+      "jitter": 15,
+      "function": "api/extract"
     }
   }
 }

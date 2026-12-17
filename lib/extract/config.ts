@@ -36,9 +36,11 @@ export const FREE_TIER = true;
  * Per day: 500, confirmed 17 Dec 2026 by a 429 (quota
  * GenerateRequestsPerDayPerProjectPerModel-FreeTier). Resets at
  * midnight in DAILY_RESET_TIME_ZONE (09:00 in Spain in winter).
- * Requests made outside `npm run extract` aren't in extraction_runs, so
- * Google may refuse before our own count reaches 500; the run then
- * stops cleanly.
+ * Both `npm run extract` and the scheduled function (app/api/extract)
+ * log their requests in extraction_runs. Requests made any other way (a
+ * test in AI Studio, say) aren't counted, so Google may refuse before our
+ * own count reaches 500; the run then stops cleanly. It happened on
+ * 17 Dec at 482.
  */
 export const REQUESTS_PER_MINUTE = 15;
 export const REQUESTS_PER_DAY = 500;
