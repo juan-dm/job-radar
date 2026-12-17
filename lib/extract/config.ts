@@ -6,11 +6,37 @@
  * free tier, provider and model in one config file".
  */
 
-/** Who runs the model. Only "gemini" so far. */
+/** Who runs the model. Only "gemini" so far: lib/extract/llm.ts picks the code for it. */
 export const PROVIDER = "gemini";
 
-/** The model, as the provider names it. Free tier, 17 Dec 2026. */
+/** The model, as the provider names it. */
 export const MODEL = "gemini-3.5-flash-lite";
+
+/** How much the model thinks before answering: "minimal", "low", "medium" or "high". Less is faster and uses fewer tokens. */
+export const THINKING_LEVEL = "low";
 
 /** The folder in lib/extract/prompts/ holding the instructions and output schema. */
 export const PROMPT_VERSION = "v1";
+
+/**
+ * Free tier: nothing to pay, so cost_usd is 0. list_cost_usd still
+ * records what the paid tier would have charged.
+ */
+export const FREE_TIER = true;
+
+/**
+ * The free tier's limits for this model and project. Google shows them
+ * only in AI Studio. [Check] Not confirmed yet: these are cautious
+ * figures from third-party sites, to be replaced with what the API
+ * reports. Requests per day reset at midnight in DAILY_RESET_TIME_ZONE.
+ */
+export const REQUESTS_PER_MINUTE = 5;
+export const REQUESTS_PER_DAY = 500;
+export const DAILY_RESET_TIME_ZONE = "America/Los_Angeles";
+
+/**
+ * The paid tier's prices in US dollars per million tokens, for
+ * list_cost_usd. Thinking tokens are billed at the output price.
+ * gemini-3.5-flash-lite, Google's pricing page, 17 Dec 2026.
+ */
+export const PRICES = { inputPerMTok: 0.3, outputPerMTok: 2.5 };
