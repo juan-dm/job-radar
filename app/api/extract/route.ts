@@ -22,7 +22,9 @@ import { createAdminClient } from "@/lib/supabase-admin";
 export const maxDuration = 300;
 
 // Stop starting new jobs after 4 minutes. At one request every 4 s that's
-// about 60 requests, so 8 runs a day stay under the free tier's 500.
+// about 60 requests (retries included), so 8 runs a day come to about 480
+// of the free tier's 500. If they reach 500, the limiter stops the run
+// cleanly (stop_reason daily_limit) and the next day's runs carry on.
 const BUDGET_MS = 4 * 60_000;
 
 // No wait or request may run past 270 s, so a slow answer or a retry

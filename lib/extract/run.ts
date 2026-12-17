@@ -122,7 +122,10 @@ export async function runExtraction(db: SupabaseClient, options: ExtractOptions)
     },
   };
 
+  // The screen has no time limit of its own, but its time counts towards hardLimitMs. It grows with the jobs table.
+  const screenStarted = Date.now();
   const { candidates } = await findCandidates(db, { promptVersion: PROMPT_VERSION, provider: PROVIDER, model: MODEL });
+  const screenSeconds = ((Date.now() - screenStarted) / 1000).toFixed(1);
   const todo = candidates.slice(0, options.limit ?? candidates.length);
   const usedToday = await requestsSince(db, startOfProviderDay(new Date(), DAILY_RESET_TIME_ZONE));
   const limiter = new Limiter({
@@ -132,7 +135,10 @@ export async function runExtraction(db: SupabaseClient, options: ExtractOptions)
     deadline: started + (options.hardLimitMs ?? Infinity),
     log,
   });
-  log(`${todo.length} of ${candidates.length} jobs to read; ${usedToday} of ${REQUESTS_PER_DAY} requests already used today`);
+  log(
+    `${todo.length} of ${candidates.length} jobs to read (screen took ${screenSeconds} s); ` +
+      `${usedToday} of ${REQUESTS_PER_DAY} requests already used today`,
+  );
 
   const runId = await startRun(db, options.trigger, options.executionId ?? null);
   if (runId === null) {

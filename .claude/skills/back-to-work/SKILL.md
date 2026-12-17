@@ -43,7 +43,7 @@ Run these in order. Don't write or change any project code during this skill.
    - `last_scheduled_extraction` more than 4 hours old (runs are every 3 hours, up to 15 minutes late) means the extraction schedule stopped: schedule disabled, a broken deploy, or a crash before the run's row is written (missing `GEMINI_API_KEY` or prompt file; Vercel's schedule history shows those as failed). A run skipped because another was still going writes no row either. Null means the scheduled extraction isn't live yet.
    - `failed_extraction_runs_24h` counts extraction runs that crashed (an error) or stopped without finishing (no progress written for 10 minutes). Should be 0.
    - `jobs_failed_24h` counts jobs the model couldn't answer usably twice; each keeps an error row in `job_extractions`. One now and then is normal (job 6014's date format); several in a day point at the prompt.
-   - "To read" is the backlog. Up to about 60 is normal (one run reads about 60). More than that two sessions running means the schedule isn't keeping up: look at the recent runs' `stop_reason` (`daily_limit`, `rate_limit`, `time_limit`) and Gemini 503s in Vercel's logs.
+   - "To read" is the backlog. Up to about 60 is normal (one run reads about 60). More than that at two sessions in a row means the schedule isn't keeping up: look at the recent runs' `stop_reason` (`daily_limit`, `rate_limit`, `time_limit`) and Gemini 503s in Vercel's logs.
    - If anything is off, look up the details (`crawl_runs.error`, `crawl_state.error`, `extraction_runs.error`, `job_extractions.error`) before reporting.
 5. **Report to Juan in 8 lines or fewer:**
    - Where we are: current step, and what was done last time.
