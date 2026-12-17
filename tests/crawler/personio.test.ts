@@ -1,7 +1,7 @@
 // Tests for lib/crawler/personio.ts. Run: npm test
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { parsePersonio, personio, readPersonioFeed } from "../../lib/crawler/personio";
+import { parsePersonio, personio, readPersonioFeed, readPersonioPage } from "../../lib/crawler/personio";
 import { BoardNotFoundError } from "../../lib/crawler/fetch";
 import { fakeGet } from "./helpers";
 
@@ -129,5 +129,73 @@ describe("personio.listJobs", () => {
   });
   test("a feed that's switched off (404) is BoardNotFoundError", async () => {
     await assert.rejects(personio.listJobs("ottonova", fakeGet({}).get), BoardNotFoundError);
+  });
+});
+
+// Shaped like a real posting page (personio.jobs.personio.de, 17 Dec 2026),
+// cut down: a script, a menu, the header, two description sections,
+// "About us" and the apply form. Class names as on the real page.
+const PAGE = `<!DOCTYPE html><html><head><title>Working Student Partnerships</title>
+<script>self.__next_f.push([1,"jobDescriptions"])</script></head>
+<body><nav><a href="/">All jobs</a></nav><main>
+<h1>Working Student Partnerships (d/f/m)</h1><p>Munich · Intern / Student</p>
+<div class="page_jobDescription__1wA05 detail-content-block detail-content-block-conditions">
+  <div class="page_jobDescriptionItem__eMzRv jb-description-item">
+    <h2 class="page_jobDescriptionItemTitle__uE_cg detail-block-title">Role Responsibilities: What you&#x27;ll do</h2>
+    <div class="page_richTextContent__Bei8q rich-text-content detail-block-description"><ul><li>Drive <strong>strategic</strong> projects</li><li>Support partners</li></ul></div>
+  </div>
+  <div class="page_jobDescriptionItem__eMzRv jb-description-item">
+    <h2 class="page_jobDescriptionItemTitle__uE_cg detail-block-title">Location</h2>
+    <div class="page_richTextContent__Bei8q rich-text-content detail-block-description"><p>Office-based, 2&ndash;3 days a week.</p></div>
+  </div>
+</div>
+<div class="detail-content-block detail-content-block-about-us">
+  <h2 class="detail-block-title">About us</h2>
+  <div class="rich-text-content detail-block-description"><p>An equal opportunities employer.</p></div>
+</div>
+<form><label>First name</label><input name="first_name"><label>Are you a student?</label></form>
+</main></body></html>`;
+
+describe("readPersonioPage", () => {
+  test("reads the job's sections, then About us, as titled plain text in page order", () => {
+    assert.equal(
+      readPersonioPage(PAGE),
+      "Role Responsibilities: What you'll do\n- Drive strategic projects\n- Support partners\n\n" +
+        "Location\nOffice-based, 2–3 days a week.\n\n" +
+        "About us\nAn equal opportunities employer.",
+    );
+  });
+  test("leaves out the rest of the page: script, menu, header, apply form", () => {
+    const text = readPersonioPage(PAGE) ?? "";
+    for (const outside of ["jobDescriptions", "All jobs", "Munich ·", "First name", "student?"]) {
+      assert.ok(!text.includes(outside), `"${outside}" should be left out`);
+    }
+  });
+  test("a page without job sections gives null, even with About us", () => {
+    assert.equal(readPersonioPage("<html><body><h1>Job not found</h1></body></html>"), null);
+    assert.equal(readPersonioPage(""), null);
+    const aboutOnly = `<div class="detail-content-block detail-content-block-about-us"><h2 class="detail-block-title">About us</h2>
+      <div class="detail-block-description"><p>We build software.</p></div></div>`;
+    assert.equal(readPersonioPage(aboutOnly), null);
+  });
+});
+
+describe("personio.fetchDescription", () => {
+  // A feed whose link points to the company's own site.
+  const [job] = parsePersonio(
+    `<workzag-jobs><position><id>2919785</id><name>Working Student Partnerships</name><office>München</office>
+     <applyUrl>https://careers.example.com/jobs/2919785</applyUrl><jobDescriptions/></position></workzag-jobs>`,
+    "personio",
+  );
+  const pageUrl = "https://personio.jobs.personio.de/job/2919785";
+
+  test("opens the job's page on the board's Personio address, not the feed's link", async () => {
+    const { get, urls } = fakeGet({ [pageUrl]: PAGE });
+    const text = await personio.fetchDescription!("personio", job, get);
+    assert.ok(text?.startsWith("Role Responsibilities"));
+    assert.deepEqual(urls, [pageUrl]);
+  });
+  test("a page that's gone (404) throws, so the crawler counts a failed fetch", async () => {
+    await assert.rejects(personio.fetchDescription!("personio", job, fakeGet({}).get), /404/);
   });
 });

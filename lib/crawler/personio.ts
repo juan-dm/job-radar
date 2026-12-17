@@ -8,12 +8,17 @@
  * <jobDescriptions>: titled sections whose values are HTML.
  * A company can switch its feed off: then it's 404, though its careers
  * page still works (Getsafe, 16 Dec 2026).
+ * Some companies leave <jobDescriptions> empty (Personio's own board and
+ * LiveEO, 17 Dec 2026), though each posting's page shows the sections.
+ * For those jobs the crawler opens the page (fetchDescription below).
  *
  * readPersonioFeed gives the positions as Personio describes them;
  * scripts/check-boards.ts uses it to check who owns a board.
  * parsePersonio turns them into FeedJobs for the crawler.
+ * readPersonioPage reads the sections from a posting's page.
  */
 import { XMLParser } from "fast-xml-parser";
+import { parse as parseHtml } from "node-html-parser";
 import { boardSubdomain, getOk, required, webUrl } from "./fetch";
 import { placeJob } from "./places";
 import { htmlToText, isoDate, joinTexts, textOrNull } from "./text";
@@ -84,12 +89,52 @@ export function readPersonioFeed(xml: string): PersonioPosition[] {
       seniority: trimmed(position.seniority),
       createdAt: trimmed(position.createdAt),
       applyUrl: trimmed(position.applyUrl),
-      description: sections
-        .map((section) => `${trimmed(section.name)}\n${htmlToText(section.value ?? "")}`.trim())
-        .filter((section) => section !== "")
-        .join("\n\n"),
+      description: joinSections(sections.map((section) => [trimmed(section.name), section.value ?? ""])),
     };
   });
+}
+
+/**
+ * Description sections as one plain text: each section's title on its own
+ * line, then its text, with an empty line between sections. Feed and page
+ * use the same layout. Sections with no title and no text are dropped.
+ */
+function joinSections(sections: [title: string, html: string][]): string {
+  return sections
+    .map(([title, html]) => `${title}\n${htmlToText(html)}`.trim())
+    .filter((section) => section !== "")
+    .join("\n\n");
+}
+
+/**
+ * The description on a posting's own page
+ * (https://<board>.jobs.personio.de/job/<id>), or null if the page has
+ * no job sections. The page shows the same titled sections as the feed:
+ * each is a `.jb-description-item` holding a `.detail-block-title`
+ * heading and a `.detail-block-description` body. Then comes the
+ * company's "About us" block (`.detail-content-block-about-us`), the
+ * same on all its postings; it's kept as a last section because it can
+ * hold the company's work policy (Personio's says "This role is
+ * office-based, with 2-3 days per week"). These class names carry no
+ * build hash, unlike the page's others (`page_jobDescription__1wA05`),
+ * so they should survive Personio's redeploys; checked on 5 boards'
+ * pages from German, Spanish and Dutch companies, 17 Dec 2026. The rest
+ * of the page (menu, header, apply form, scripts) is left out.
+ */
+export function readPersonioPage(html: string): string | null {
+  const page = parseHtml(html);
+  const items = page.querySelectorAll(".jb-description-item");
+  // Without job sections it isn't a posting we can read: "About us" alone says nothing about the job.
+  if (items.length === 0) return null;
+  const about = page.querySelector(".detail-content-block-about-us");
+  return textOrNull(
+    joinSections(
+      [...items, ...(about ? [about] : [])].map((block) => [
+        htmlToText(block.querySelector(".detail-block-title")?.innerHTML ?? ""),
+        block.querySelector(".detail-block-description")?.innerHTML ?? "",
+      ]),
+    ),
+  );
 }
 
 /** Turns a Personio XML feed into FeedJobs. Throws if it isn't one. */
@@ -118,5 +163,13 @@ export const personio: Reader = {
     // .de and .com serve the same board, so one address is enough.
     const url = `https://${boardSubdomain(boardId)}.jobs.personio.de/xml`;
     return parsePersonio(await (await getOk(get, url)).text(), boardId);
+  },
+  // Only for jobs whose feed entry had no description (needsDescription in
+  // diff.ts). Always the board's own Personio address, never the feed's
+  // applyUrl, which can point to the company's own site: robots.txt was
+  // checked on every *.jobs.personio.de board we list (decisions.md).
+  fetchDescription: async (boardId, job, get) => {
+    const url = `https://${boardSubdomain(boardId)}.jobs.personio.de/job/${encodeURIComponent(job.externalId)}`;
+    return readPersonioPage(await (await getOk(get, url)).text());
   },
 };
