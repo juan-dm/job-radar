@@ -19,7 +19,7 @@ const STORED_COLUMNS =
   "id, external_id, title, url, location, department, employment_type, seniority, countries, posted_at, description_hash, closed_at";
 
 /** Throws with what we were doing and Supabase's message, if the request failed. */
-function throwIf(error: PostgrestError | null, doing: string): void {
+export function throwIf(error: PostgrestError | null, doing: string): void {
   if (error) throw new Error(`${doing}: ${error.message}${error.details ? ` (${error.details})` : ""}`);
 }
 
@@ -29,7 +29,7 @@ function throwIf(error: PostgrestError | null, doing: string): void {
  * silently miss rows. Each page starts after the rows we already have;
  * an empty page means there are no more. The query must be ordered.
  */
-async function readAll<T>(
+export async function readAll<T>(
   doing: string,
   readPage: (from: number, to: number) => PromiseLike<{ data: unknown[] | null; error: PostgrestError | null }>,
 ): Promise<T[]> {
@@ -43,7 +43,7 @@ async function readAll<T>(
 }
 
 /** Splits a list into pieces of at most `size`. */
-function chunks<T>(list: T[], size = CHUNK): T[][] {
+export function chunks<T>(list: T[], size = CHUNK): T[][] {
   const pieces: T[][] = [];
   for (let i = 0; i < list.length; i += size) pieces.push(list.slice(i, i + size));
   return pieces;
