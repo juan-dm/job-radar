@@ -118,5 +118,116 @@ class Files(unittest.TestCase):
         self.assertEqual(label.load_labels(Path("does-not-exist.jsonl")), {})
 
 
+def claude_label(job_id, **fields):
+    label = {
+        "job_id": job_id,
+        "split": "dev",
+        "level": "intern",
+        "role_family": "swe",
+        "cities": ["Berlin"],
+        "languages_required": ["en"],
+        "stack": ["Python"],
+        "grad_year_min": None,
+        "grad_year_max": None,
+        "visa_sponsorship": "not_stated",
+        "labeller": "claude",
+    }
+    label.update(fields)
+    return label
+
+
+def answer_like(label, **fields):
+    answer = {key: label[key] for key in label if key not in ("split", "labeller")}
+    answer["error"] = None
+    answer.update(fields)
+    return answer
+
+
+class ReviewPlan(unittest.TestCase):
+    def test_disagreements_failed_reads_and_spot_check(self):
+        labels = {1: claude_label(1), 2: claude_label(2), 3: claude_label(3), 4: claude_label(4, labeller="juan")}
+        answers = {
+            1: answer_like(labels[1], level="junior", stack=["Python", "Excel", "LinkedIn"]),  # Excel etc. ignored
+            2: {"job_id": 2, "error": "bad start date"},
+            # job 3: no answer row at all
+        }
+        plan = label.review_plan(labels, answers)
+        self.assertEqual(plan["choose"], [(1, "level")])
+        self.assertEqual(plan["blind"], [(2, field) for field in label.FIELDS] + [(3, field) for field in label.FIELDS])
+        self.assertEqual(plan["agreed"], 6)  # job 1's other fields; job 4 is Juan's own label
+        self.assertEqual(len(plan["spot"]), 6)
+
+    def test_plan_uses_claudes_original_values_after_a_review(self):
+        labels = {1: claude_label(1)}
+        answers = {1: answer_like(labels[1], level="junior")}
+        label.record_choice(labels[1], "level", "v2", "junior")
+        self.assertEqual(labels[1]["level"], "junior")
+        self.assertEqual(label.review_plan(labels, answers)["choose"], [(1, "level")])
+        self.assertTrue(label.is_done(labels[1], "level", "choose"))
+
+
+class Recording(unittest.TestCase):
+    def test_choice_keeps_claudes_value_and_who_picked(self):
+        entry = claude_label(1)
+        label.record_choice(entry, "grad_years", "own", (None, None), own=(2026, 2027))
+        self.assertEqual((entry["grad_year_min"], entry["grad_year_max"]), (2026, 2027))
+        review = entry["review"]["grad_years"]
+        self.assertEqual((review["labeller"], review["picked"]), ("juan", "own"))
+        self.assertEqual((review["claude"], review["v2"]), ([None, None], [None, None]))
+        self.assertEqual(entry["labeller"], "claude")  # the row stays Claude's; the field records Juan
+
+    def test_spot_check_kept_own_is_a_shared_mistake(self):
+        labels = {1: claude_label(1)}
+        label.record_blind(labels[1], "cities", "spot", ["Munich"], kept_own=True)
+        self.assertEqual(labels[1]["cities"], ["Munich"])
+        self.assertEqual(labels[1]["spot_check"]["cities"]["claude"], ["Berlin"])
+        plan = {"spot": [(1, "cities"), (1, "level")]}
+        self.assertEqual(label.spot_mistakes(labels, plan), (1, [(1, "cities")]))
+
+    def test_blind_for_a_failed_read_goes_in_review(self):
+        entry = claude_label(1)
+        label.record_blind(entry, "level", "blind", "intern", kept_own=False)
+        self.assertEqual(entry["review"]["level"]["picked"], "claude")
+        self.assertIsNone(entry["review"]["level"]["v2"])
+        self.assertNotIn("spot_check", entry)
+
+
+class ClaudePickSavesStackAsShown(unittest.TestCase):
+    def test_doesnt_count_items_left_out_but_kept_in_the_entry(self):
+        entry = claude_label(1, stack=["Python", "Excel"])
+        label.record_choice(entry, "stack", "claude", ["Python", "SQL"])
+        self.assertEqual(entry["stack"], ["Python"])
+        self.assertEqual(entry["review"]["stack"]["claude"], ["Python", "Excel"])
+
+
+class ParsePick(unittest.TestCase):
+    def test_options_own_answers_and_none(self):
+        self.assertEqual(label.parse_pick(" 2 ", "level"), ("2", None))
+        self.assertEqual(label.parse_pick("g", "role_family"), ("own", "growth_gtm"))
+        self.assertEqual(label.parse_pick("-", "stack"), ("own", []))
+        self.assertEqual(label.parse_pick("-", "visa_sponsorship"), ("own", "not_stated"))
+        self.assertEqual(label.parse_pick("2026-2027", "grad_years"), ("own", (2026, 2027)))
+
+    def test_refused(self):
+        for answer, field in [("", "level"), ("-", "level"), ("x", "role_family")]:
+            with self.assertRaises(ValueError, msg=answer):
+                label.parse_pick(answer, field)
+
+
+class OptionOrder(unittest.TestCase):
+    def test_fixed_and_mixed(self):
+        orders = [label.claude_first(job, field) for job in range(40) for field in label.FIELDS]
+        self.assertEqual(orders, [label.claude_first(job, field) for job in range(40) for field in label.FIELDS])
+        self.assertTrue(0.35 < sum(orders) / len(orders) < 0.65)
+
+
+class Show(unittest.TestCase):
+    def test_values_on_screen(self):
+        self.assertEqual(label.show("grad_years", (None, None)), "not stated")
+        self.assertEqual(label.show("grad_years", (2027, 2027)), "2027")
+        self.assertEqual(label.show("stack", []), "none")
+        self.assertEqual(label.show("cities", ["Paris", "Lyon"]), "Paris, Lyon")
+
+
 if __name__ == "__main__":
     unittest.main()

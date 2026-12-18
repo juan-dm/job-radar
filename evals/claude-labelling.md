@@ -1,6 +1,6 @@
 # Brief for Claude labelling the eval listings
 
-The eval labels are made by Claude subagents and checked by hand where Claude and the model under test disagree (docs/decisions.md, "Evals: Claude labels, checked by hand where the models disagree"). Each subagent gets this brief with the three paths filled in, and nothing else about the project.
+The eval labels are made by Claude subagents and checked by hand where Claude and the model under test disagree (docs/decisions.md, "Evals: Claude labels, checked by hand where Claude and v2 disagree"). Each subagent gets this brief with the three paths filled in, and nothing else about the project.
 
 How it's run (from a Claude Code session in the repo):
 

@@ -6,13 +6,24 @@ These labels are the "right answers" the AI extraction is scored against (build 
 
 ## How to label
 
+The labels are made by Claude and checked by hand where Claude and the model disagree (docs/decisions.md, "Evals: Claude labels, checked by hand where Claude and v2 disagree"). Hand labelling still works, the same way, for single listings.
+
 1. `npm run eval -- export` writes the listings to `evals/data/listings.jsonl`. That file is gitignored, because companies wrote the text; run the export again on each machine.
-2. `python3 evals/label.py` shows the next listing that has no label, dev set first. `--split dev` labels only the dev set; `--job 6014` labels one listing again. On the PC, type `python` or `py` instead of `python3`. Its tests: `python3 -m unittest discover evals`.
-3. Labels are saved after every listing to `evals/data/labels.jsonl`, which is committed. Stop at any time with `q`; the listing you were on isn't saved.
+2. **Claude labels** a set of listings by following `evals/claude-labelling.md`: fresh subagents get this guide and the listings' text, nothing else. Their labels carry `labeller: "claude"`.
+3. `npm run eval -- answers` writes the model's stored answers to `evals/data/answers-v2.jsonl` (gitignored). Run it only after step 2, so no answer is on disk while Claude labels.
+4. **Juan reviews** with `python3 evals/label.py --review`. It asks three kinds of question, listing by listing:
+   - **Two answers** (Claude and the model disagree): pick `1` or `2`, or type your own answer as in labelling (`-` for none). Whose each answer was is shown only after you pick.
+   - **Label it yourself** (the model has no answer, or a spot-check field where both agree): type your answer without seeing theirs. If it differs, the other answer is shown: keep yours or take it.
+   - Stacks are compared without the "doesn't count" items below, since prompt v2 included them.
+
+   Every answer is saved at once with `labeller: "juan"`. Stop with `q` and run it again to go on; `skip` leaves a question for next time. `--review --summary` shows counts and progress; `--review --list` shows each disagreement with both answers, so look at it only after the review.
+5. **By hand:** `python3 evals/label.py` shows the next listing that has no label, dev set first. `--split dev` labels only the dev set; `--job 6014` labels one listing again. Labels are saved after every listing to `evals/data/labels.jsonl`, which is committed. Stop at any time with `q`; the listing you were on isn't saved.
+
+On the PC, type `python` or `py` instead of `python3`. Tests: `python3 -m unittest discover evals`.
 
 Rules for the whole job:
 
-- **Blind.** Never look at the model's answer for a listing before labelling it (in Supabase or in a results file). Knowing it pulls your label towards it.
+- **Blind.** Never look at the model's answer for a listing before labelling it (in Supabase or in a results file). Knowing it pulls your label towards it. The review shows the model's answer on purpose, after the label is made, and without saying which answer is whose until you pick.
 - **Label from the text shown, nothing else.** It's exactly what the model saw. Don't open the posting online, and don't use what you know about the company.
 - **Only what the listing states or clearly implies.** If it doesn't say, the label is "not stated". The model works by the same rule, so the labels mustn't be more generous than it is allowed to be.
 - **Rules marked [beyond v2]** settle cases prompt v2 doesn't cover, or cover differently on purpose. A miss on one of them is a gap in v2's rules more than a model error; they're listed together at the end, and prompt v3 adopts them.

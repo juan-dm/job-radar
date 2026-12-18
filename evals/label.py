@@ -1,14 +1,22 @@
-"""Hand-label the eval listings (build plan step 5).
+"""Label the eval listings, and review Claude's labels (build plan step 5).
 
 Run from the repo root:
-    python3 evals/label.py              next listing without a label, dev set first
-    python3 evals/label.py --split dev  only the dev set
-    python3 evals/label.py --job 6014   label one listing (again)
+    python3 evals/label.py                    next listing without a label, dev set first
+    python3 evals/label.py --split dev        only the dev set
+    python3 evals/label.py --job 6014         label one listing (again)
+    python3 evals/label.py --review           check Claude's labels where they disagree with v2
+    python3 evals/label.py --review --summary counts and progress, asks nothing
+    python3 evals/label.py --review --list    every disagreement with both answers (after the review)
 
 Reads evals/data/listings.jsonl, written by `npm run eval -- export`
 (gitignored: companies wrote the text). Writes evals/data/labels.jsonl
-(committed) after every listing. It never shows the model's answers: the
-labels must be blind. The rules for each field: evals/labelling-guide.md.
+(committed) after every answer. Labelling never shows the model's answers:
+labels must be blind. --review reads evals/data/answers-v2.jsonl, written
+by `npm run eval -- answers`, and shows the two answers as options 1 and 2
+without saying whose is whose until you pick. The rules for each field:
+evals/labelling-guide.md. Why Claude labels and Juan reviews:
+docs/decisions.md, "Evals: Claude labels, checked by hand where Claude and
+v2 disagree".
 
 Standard library only, so it runs with any Python 3.10 or later, on the
 Mac or the PC, without installing anything.
@@ -26,11 +34,22 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+from compare import FIELDS, for_review, has_answer, pick_spread, same, stable_order
+from compare import value as field_value
+
 GUIDE_VERSION = 1
 
 HERE = Path(__file__).resolve().parent
 LISTINGS = HERE / "data" / "listings.jsonl"
 LABELS = HERE / "data" / "labels.jsonl"
+
+# --review checks Claude's labels against this prompt version's stored answers,
+# written by `npm run eval -- answers` (gitignored).
+REVIEW_AGAINST = "v2"
+ANSWERS = HERE / "data" / f"answers-{REVIEW_AGAINST}.jsonl"
+# Fields where Claude and the model agree that Juan labels blind, to measure the
+# mistakes both make (docs/decisions.md, "Evals: Claude labels, …").
+SPOT_CHECK_SIZE = 20
 
 # Shortcut letter → value. The values match job_extractions' columns.
 LEVELS = {"i": "intern", "g": "graduate", "j": "junior", "o": "other"}
@@ -113,6 +132,40 @@ HELP = {
     "Enter: not stated (relocation alone isn't a visa).",
     "language": "The language the job description is mainly written in.",
 }
+
+
+# The scored fields (compare.FIELDS): how each is asked and read, in labelling and in --review.
+FIELD_PARSERS = {
+    "level": lambda answer: parse_choice(answer, LEVELS),
+    "role_family": lambda answer: parse_choice(answer, ROLE_FAMILIES),
+    "cities": lambda answer: parse_list(answer),
+    "languages_required": lambda answer: parse_languages(answer),
+    "stack": lambda answer: parse_list(answer),
+    "grad_years": lambda answer: parse_grad_years(answer),
+    "visa_sponsorship": lambda answer: parse_choice(answer, VISA),
+}
+FIELD_HELP = {
+    "level": "level",
+    "role_family": "role",
+    "cities": "cities",
+    "languages_required": "languages",
+    "stack": "stack",
+    "grad_years": "grad",
+    "visa_sponsorship": "visa",
+}
+
+
+def field_question(field: str, hits: dict[str, list[str]]) -> str:
+    """The question asked for a field, with the words found in the listing where they help."""
+    return {
+        "level": "Level        [i]ntern [g]raduate [j]unior [o]ther: ",
+        "role_family": "Role family  [s]we [a]i [d]ata [p]roduct [f]de_solutions [g]rowth_gtm [o]ther: ",
+        "cities": "Cities       (comma-separated, Enter = none): ",
+        "languages_required": f"Languages    {hint(hits['languages'])} (en, de …; Enter = none): ",
+        "stack": "Stack        (comma-separated, Enter = none): ",
+        "grad_years": f"Grad years   {hint(hits['grad year'])} (2027 or 2026-2028; Enter = not stated): ",
+        "visa_sponsorship": f"Visa         {hint(hits['visa'])} [y]es [n]o, Enter = not stated: ",
+    }[field]
 
 
 class Quit(Exception):
@@ -290,10 +343,9 @@ def ask(question: str, parse, help_key: str):
             print(f"  {problem}")
 
 
-def label_listing(listing: dict, progress: str, colour: bool) -> dict | None:
-    """Shows one listing, asks for each field, and returns the label, or None to label it again."""
+def show_listing(listing: dict, progress: str, colour: bool) -> dict[str, list[str]]:
+    """Prints one listing with its words coloured, and returns the words found for each field."""
     text = clean(listing["text"])
-    hits = find_hits(text)
     print("\n" + "=" * 80)
     print(f"{progress}  job {listing['job_id']} · {listing['country']} · {listing['split']}")
     if colour:
@@ -301,22 +353,27 @@ def label_listing(listing: dict, progress: str, colour: bool) -> dict | None:
     print("=" * 80)
     print(highlight(text, colour))
     print("-" * 80)
+    return find_hits(text)
+
+
+def ask_field(field: str, hits: dict[str, list[str]]):
+    """Asks for one scored field, as in labelling."""
+    return ask(field_question(field, hits), FIELD_PARSERS[field], FIELD_HELP[field])
+
+
+def label_listing(listing: dict, progress: str, colour: bool) -> dict | None:
+    """Shows one listing, asks for each field, and returns the label, or None to label it again."""
+    hits = show_listing(listing, progress, colour)
     print("Type ? for the rule, q to quit without saving this listing.")
     started = time.monotonic()
 
-    level = ask("Level        [i]ntern [g]raduate [j]unior [o]ther: ", lambda a: parse_choice(a, LEVELS), "level")
-    role = ask(
-        "Role family  [s]we [a]i [d]ata [p]roduct [f]de_solutions [g]rowth_gtm [o]ther: ",
-        lambda a: parse_choice(a, ROLE_FAMILIES),
-        "role",
-    )
-    cities = ask("Cities       (comma-separated, Enter = none): ", parse_list, "cities")
-    languages = ask(f"Languages    {hint(hits['languages'])} (en, de …; Enter = none): ", parse_languages, "languages")
-    stack = ask("Stack        (comma-separated, Enter = none): ", parse_list, "stack")
-    grad_min, grad_max = ask(
-        f"Grad years   {hint(hits['grad year'])} (2027 or 2026-2028; Enter = not stated): ", parse_grad_years, "grad"
-    )
-    visa = ask(f"Visa         {hint(hits['visa'])} [y]es [n]o, Enter = not stated: ", lambda a: parse_choice(a, VISA), "visa")
+    level = ask_field("level", hits)
+    role = ask_field("role_family", hits)
+    cities = ask_field("cities", hits)
+    languages = ask_field("languages_required", hits)
+    stack = ask_field("stack", hits)
+    grad_min, grad_max = ask_field("grad_years", hits)
+    visa = ask_field("visa_sponsorship", hits)
     guess = listing.get("language_guess", "en")
     language = ask(f"Written in   [{guess}]: ", lambda a: parse_listing_language(a, guess), "language")
     try:
@@ -363,11 +420,298 @@ def label_listing(listing: dict, progress: str, colour: bool) -> dict | None:
             raise Quit
 
 
+# --- Review: Juan checks Claude's labels where they disagree with the model ---
+#
+# Claude's labels (labeller "claude") are compared with REVIEW_AGAINST's answers, field
+# by field (compare.py). Three kinds of question:
+#   choose: both answered and they disagree. The two answers are shown as options 1 and 2
+#           in a fixed random order; whose each was is shown after the pick.
+#   blind:  the model has no answer (a failed read). Juan labels the field, then sees
+#           Claude's label if his differs.
+#   spot:   SPOT_CHECK_SIZE fields where both agree. Juan labels the field blind, then
+#           sees the shared answer if his differs. Fixes found here are shared mistakes.
+# Choices go in the label: `review` (choose and blind) or `spot_check`, one entry per
+# field, each with labeller "juan" and Claude's original value.
+
+FIELD_NAMES = {
+    "level": "Level",
+    "role_family": "Role family",
+    "cities": "Cities",
+    "languages_required": "Languages",
+    "stack": "Stack",
+    "grad_years": "Grad years",
+    "visa_sponsorship": "Visa",
+}
+
+
+def to_json(field: str, field_value_):
+    """A field's value as stored in a review entry: grad years as [min, max]."""
+    return list(field_value_) if field == "grad_years" else field_value_
+
+
+def set_value(label: dict, field: str, new_value) -> None:
+    if field == "grad_years":
+        label["grad_year_min"], label["grad_year_max"] = new_value
+    else:
+        label[field] = new_value
+
+
+def claude_value(label: dict, field: str):
+    """Claude's value for a field, as labelled, before any review changed it."""
+    for kind in ("review", "spot_check"):
+        entry = label.get(kind, {}).get(field)
+        if entry is not None:
+            original = entry["claude"]
+            return tuple(original) if field == "grad_years" else original
+    return field_value(label, field)
+
+
+def show(field: str, field_value_) -> str:
+    """A value as shown on screen."""
+    if field == "grad_years":
+        low, high = field_value_
+        return "not stated" if low is None else (f"{low}" if low == high else f"{low}-{high}")
+    if isinstance(field_value_, list):
+        return ", ".join(field_value_) if field_value_ else "none"
+    return str(field_value_)
+
+
+def review_plan(labels: dict[int, dict], answers: dict[int, dict]) -> dict:
+    """What --review asks, as (job_id, field) pairs: choose, blind and spot (see above), and
+    `agreed`, how many fields agree. Built from Claude's original values, so it doesn't
+    change as the review goes on. Stacks are compared with compare.for_review."""
+    choose: list[tuple[int, str]] = []
+    blind: list[tuple[int, str]] = []
+    agreed: list[tuple[int, str]] = []
+    for job_id in sorted(labels):
+        label = labels[job_id]
+        if label.get("labeller") != "claude":
+            continue
+        answer = answers.get(job_id)
+        for field in FIELDS:
+            if not has_answer(answer):
+                blind.append((job_id, field))
+            elif same(field, for_review(field, claude_value(label, field)), for_review(field, field_value(answer, field))):
+                agreed.append((job_id, field))
+            else:
+                choose.append((job_id, field))
+    spot = pick_spread(agreed, SPOT_CHECK_SIZE, seed="spot-check")
+    return {"choose": choose, "blind": blind, "spot": spot, "agreed": len(agreed)}
+
+
+def is_done(label: dict, field: str, kind: str) -> bool:
+    return field in label.get("spot_check" if kind == "spot" else "review", {})
+
+
+def claude_first(job_id: int, field: str) -> bool:
+    """Whether Claude's answer is option 1: fixed per field, about half the time."""
+    return int(stable_order("option-order", job_id, field), 16) % 2 == 0
+
+
+def parse_pick(answer: str, field: str):
+    """'1' or '2' → that option, as ('1' or '2', None). Anything else is Juan's own answer,
+    read as in labelling, as ('own', value); '-' means none or not stated."""
+    answer = answer.strip()
+    if answer in ("1", "2"):
+        return answer, None
+    if not answer:
+        raise ValueError("type 1 or 2, or your own answer (- for none)")
+    return "own", FIELD_PARSERS[field]("" if answer == "-" else answer)
+
+
+def now() -> str:
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+
+
+def record_choice(label: dict, field: str, picked: str, model_answer, own=None) -> None:
+    """Saves Juan's pick for a disagreement: picked is 'claude', REVIEW_AGAINST or 'own'. The
+    saved value is the one shown (compare.for_review); the entry keeps Claude's as labelled."""
+    original = claude_value(label, field)
+    final = {"claude": for_review(field, original), REVIEW_AGAINST: model_answer, "own": own}[picked]
+    set_value(label, field, final)
+    label.setdefault("review", {})[field] = {
+        "labeller": "juan",
+        "picked": picked,
+        "claude": to_json(field, original),
+        REVIEW_AGAINST: to_json(field, model_answer),
+        "reviewed_at": now(),
+    }
+
+
+def record_blind(label: dict, field: str, kind: str, juan, kept_own: bool) -> None:
+    """Saves a field Juan labelled blind. kind 'blind' (the model had no answer) goes in
+    `review`; 'spot' in `spot_check`. kept_own: Juan's value replaces Claude's."""
+    original = claude_value(label, field)
+    entry = {"labeller": "juan", "claude": to_json(field, original), "juan_blind": to_json(field, juan)}
+    if kind == "spot":
+        entry.update({"kept": "own" if kept_own else "shared", "checked_at": now()})
+        label.setdefault("spot_check", {})[field] = entry
+    else:
+        entry.update({"picked": "own" if kept_own else "claude", REVIEW_AGAINST: None, "reviewed_at": now()})
+        label.setdefault("review", {})[field] = entry
+    set_value(label, field, juan if kept_own else original)
+
+
+def ask_choice(label: dict, field: str, model_answer) -> bool:
+    """Asks Juan to pick between Claude's label and the model's answer, or type his own.
+    Returns False if he skipped."""
+    job_id = label["job_id"]
+    mine = for_review(field, claude_value(label, field))
+    theirs = for_review(field, model_answer)
+    first_is_claude = claude_first(job_id, field)
+    options = {"1": "claude", "2": REVIEW_AGAINST} if first_is_claude else {"1": REVIEW_AGAINST, "2": "claude"}
+    shown = {"claude": mine, REVIEW_AGAINST: theirs}
+    print(f"\n{FIELD_NAMES[field]}: two answers")
+    print(f"  [1] {show(field, shown[options['1']])}")
+    print(f"  [2] {show(field, shown[options['2']])}")
+    while True:
+        try:
+            answer = input("Type 1 or 2, or your own answer (- for none). ? rule, skip, q quit: ")
+        except EOFError:
+            raise Quit from None
+        if answer.strip().lower() == "q":
+            raise Quit
+        if answer.strip().lower() == "skip":
+            return False
+        if answer.strip() == "?":
+            print(f"  {HELP[FIELD_HELP[field]]}")
+            continue
+        try:
+            pick, own = parse_pick(answer, field)
+        except ValueError as problem:
+            print(f"  {problem}")
+            continue
+        picked = options[pick] if pick in options else "own"
+        record_choice(label, field, picked, theirs, own)
+        who = {"claude": "Claude's label", REVIEW_AGAINST: f"{REVIEW_AGAINST}'s answer"}
+        print(f"  Saved: {show(field, field_value(label, field))}. [1] was {who[options['1']]}, [2] was {who[options['2']]}.")
+        return True
+
+
+def ask_blind(label: dict, field: str, kind: str, hits: dict[str, list[str]]) -> None:
+    """Asks Juan to label a field without seeing any answer, then compares."""
+    print(f"\n{FIELD_NAMES[field]}: label it yourself")
+    juan = ask_field(field, hits)
+    reference = claude_value(label, field)
+    if same(field, for_review(field, juan), for_review(field, reference)):
+        record_blind(label, field, kind, juan, kept_own=False)
+        print("  Same as Claude's label. Saved." if kind == "blind" else "  Same as the shared answer. Saved.")
+        return
+    who = "Claude's label" if kind == "blind" else f"Claude and {REVIEW_AGAINST} both said"
+    print(f"  {who}: {show(field, reference)}")
+    while True:
+        try:
+            choice = input("Enter = keep yours, t = take that one, q = quit: ").strip().lower()
+        except EOFError:
+            raise Quit from None
+        if choice == "q":
+            raise Quit
+        if choice in ("", "t"):
+            record_blind(label, field, kind, juan, kept_own=choice == "")
+            print(f"  Saved: {show(field, field_value(label, field))}.")
+            return
+
+
+def spot_mistakes(labels: dict[int, dict], plan: dict) -> tuple[int, list[tuple[int, str]]]:
+    """Spot-checked fields done so far, and those where Juan kept his own value: mistakes
+    Claude and the model shared."""
+    done = [(job_id, field) for job_id, field in plan["spot"] if is_done(labels[job_id], field, "spot")]
+    mistakes = [(job_id, field) for job_id, field in done if labels[job_id]["spot_check"][field]["kept"] == "own"]
+    return len(done), mistakes
+
+
+def summary(listings: dict[int, dict], labels: dict[int, dict], answers: dict[int, dict], with_values: bool) -> str:
+    """The plan and progress, as text. with_values shows both answers for each disagreement,
+    and whose each is: look at it only after the review, or it stops being blind."""
+    plan = review_plan(labels, answers)
+    claude = sum(1 for label in labels.values() if label.get("labeller") == "claude")
+    lines = [
+        f"Claude's labels: {claude}. Checked against prompt {REVIEW_AGAINST}'s answers ({ANSWERS.name}); "
+        "stacks compared without the guide's \"doesn't count\" items.",
+        "",
+        f"Disagreements: {len(plan['choose'])} fields in {len({job for job, _ in plan['choose']})} listings.",
+    ]
+    for field in FIELDS:
+        jobs = [job for job, name in plan["choose"] if name == field]
+        lines.append(f"  {field:<20}{len(jobs):>3}   {', '.join(map(str, jobs))}")
+    no_answer = sorted({job for job, _ in plan["blind"]})
+    if no_answer:
+        lines.append(f"No {REVIEW_AGAINST} answer: jobs {', '.join(map(str, no_answer))} ({len(plan['blind'])} fields, labelled blind).")
+    lines.append(f"Spot check: {len(plan['spot'])} of the {plan['agreed']} fields where both agree, labelled blind.")
+
+    asks = [("choose", pair) for pair in plan["choose"]] + [("blind", pair) for pair in plan["blind"]]
+    asks += [("spot", pair) for pair in plan["spot"]]
+    done = sum(1 for kind, (job, field) in asks if is_done(labels[job], field, kind))
+    lines.append(f"\nQuestions in --review: {len(asks)}; answered so far: {done}.")
+    spot_done, mistakes = spot_mistakes(labels, plan)
+    found = ", ".join(f"job {job} {field}" for job, field in mistakes) or "none"
+    lines.append(f"Spot check: {spot_done} of {len(plan['spot'])} checked; mistakes both made: {len(mistakes)} ({found}).")
+
+    if with_values:
+        lines.append("\nEach disagreement (Claude | " + REVIEW_AGAINST + "):")
+        for job, field in plan["choose"]:
+            label, listing = labels[job], listings.get(job, {})
+            entry = label.get("review", {}).get(field)
+            outcome = f"  → Juan: {entry['picked']}" if entry else ""
+            lines.append(
+                f"  job {job} · {listing.get('company', '?')} · {listing.get('title', '?')[:50]} · {field}: "
+                f"{show(field, for_review(field, claude_value(label, field)))} | "
+                f"{show(field, for_review(field, field_value(answers[job], field)))}{outcome}"
+            )
+    return "\n".join(lines)
+
+
+def run_review(listings: list[dict], labels: dict[int, dict], answers: dict[int, dict], colour: bool) -> int:
+    """Asks every open review question, listing by listing, saving after each answer."""
+    plan = review_plan(labels, answers)
+    pending: dict[int, list[tuple[str, str]]] = {}
+    total = len(plan["choose"]) + len(plan["blind"]) + len(plan["spot"])
+    done = 0
+    for kind in ("choose", "blind", "spot"):
+        for job_id, field in plan[kind]:
+            if is_done(labels[job_id], field, kind):
+                done += 1
+            else:
+                pending.setdefault(job_id, []).append((field, kind))
+    for fields in pending.values():
+        # Blind questions first: a pick's "[1] was Claude's label" mustn't be on screen before them.
+        fields.sort(key=lambda item: (item[1] == "choose", FIELDS.index(item[0])))
+    print(f"{done} of {total} review questions answered; {total - done} to go.")
+    try:
+        for listing in listings:
+            job_id = listing["job_id"]
+            if job_id not in pending:
+                continue
+            hits = show_listing(listing, f"[review: {done} of {total} answered]", colour)
+            print("Type ? for the rule, q to quit. Every answer is saved as soon as you give it.")
+            for field, kind in pending[job_id]:
+                label = labels[job_id]
+                if kind == "choose":
+                    if not ask_choice(label, field, field_value(answers[job_id], field)):
+                        continue
+                else:
+                    ask_blind(label, field, kind, hits)
+                save_labels(LABELS, labels)
+                done += 1
+    except (Quit, KeyboardInterrupt):
+        print(f"\nStopped. {done} of {total} answered; everything answered is saved.")
+        return 0
+    print(f"\nReview done: {done} of {total} answered" + (" (skipped ones come back next time)." if done < total else "."))
+    return 0
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Hand-label the eval listings. Rules: evals/labelling-guide.md")
+    parser = argparse.ArgumentParser(description="Label the eval listings, or review Claude's labels. Rules: evals/labelling-guide.md")
     parser.add_argument("--split", choices=["dev", "test"], help="label only this set")
     parser.add_argument("--job", type=int, help="label this listing, even if it has a label already")
+    parser.add_argument("--review", action="store_true", help=f"check Claude's labels where they disagree with {REVIEW_AGAINST}")
+    parser.add_argument("--summary", action="store_true", help="with --review: counts and progress, asks nothing")
+    parser.add_argument("--list", action="store_true", help="with --review: every disagreement with both answers (after the review)")
     args = parser.parse_args()
+    if (args.summary or args.list) and not args.review:
+        parser.error("--summary and --list go with --review")
+    if args.review and (args.job is not None or args.split):
+        parser.error("--review covers every Claude label; it doesn't take --job or --split")
 
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # Windows consoles default to another encoding
@@ -384,6 +728,17 @@ def main() -> int:
     stray = sorted(set(labels) - {listing["job_id"] for listing in listings})
     if stray:
         print(f"Warning: labels for jobs that aren't in the listings file: {stray}")
+
+    if args.review:
+        if not ANSWERS.exists():
+            print(f"{ANSWERS} is missing: run `npm run eval -- answers` first.")
+            return 1
+        answers = {answer["job_id"]: answer for answer in load_jsonl(ANSWERS)}
+        labels = {job_id: label for job_id, label in labels.items() if job_id not in stray}
+        if args.summary or args.list:
+            print(summary({listing["job_id"]: listing for listing in listings}, labels, answers, with_values=args.list))
+            return 0
+        return run_review(listings, labels, answers, colour)
 
     if args.job is not None:
         queue = [listing for listing in listings if listing["job_id"] == args.job]
