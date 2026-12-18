@@ -432,6 +432,7 @@ One entry per significant decision: what was decided, the options considered, an
   - **Safety:** listing text has control characters removed before it's printed, so a listing can't send codes to the terminal.
 
 ### 2026-12-18: Evals: Claude labels, checked by hand where Claude and v2 disagree
+- **Changed 19 Dec:** Juan answered 10 of the 54 review questions by hand; a second blind Claude pass settled the other 44 (next entry).
 - **Decision:** the dev set's 50 labels are made by Claude, not by hand. Five fresh Claude Code subagents (Opus 5.5), 10 listings each, got only the labelling guide and their listings' text (`evals/claude-labelling.md` is their exact brief). Each label records `labeller: "claude"`. Juan then checks by hand, with `python3 evals/label.py --review`, every field where Claude's label and prompt v2's stored answer disagree, and the 7 fields of job 6014, where v2 has no answer. Each choice is saved with `labeller: "juan"`. A spot check of 20 fields where the two agree measures what this misses.
 - **Options considered:**
   - Hand-label all 174 (about 7 hours; the plan until 18 Dec). Too slow for a first baseline, and it repeats in Aug–Sep 2027 for the 250.
@@ -447,3 +448,24 @@ One entry per significant decision: what was decided, the options considered, an
   - **Mistakes both models share aren't caught**, except in the 20 spot-checked fields. The README says the labels are Claude-made and checked by hand where the models disagree, and gives the spot-check result.
   - The labels are only as good as the guide. Rules the guide gets wrong, both the labels and the review follow.
   - The scores measure agreement with these labels. They are a fair comparison between prompts and models, and a rougher measure of plain accuracy.
+
+### 2026-12-19: Evals: disagreements settled by a second blind Claude pass
+- **Decision:** the dev set's 54 review questions (27 fields where Claude's label and v2's answer disagree, job 6014's 7 fields where v2 failed, and the 20 spot-check fields) are settled like this:
+  - **Juan, by hand, 10:** he answered these in `python3 evals/label.py --review` before stopping (job 827 level, job 5750 role family, the spot check on job 1658's level, and job 6014's 7 fields). They keep `labeller: "juan"`, and they are the README's "checked by hand" number.
+  - **A second Claude pass, 44:** one fresh subagent (Opus 5.5, not a fork) answered every question as the tool would have asked Juan (`evals/claude-review.md` is its exact brief). It saw only the guide, the listing and, for picks, the two answers as options 1 and 2 in the tool's random order, never whose was whose. Blind questions came first and alone, as phase 1; the two-answer picks came as phase 2. Each answer has a one-line reason quoting the listing and a confidence. Saved with `labeller: "claude-review"`.
+  - **A separate Claude chat checked the 10 hardest of those 44** (the low and medium confidence picks on role family, languages, stack and cities, chosen by the main session). Juan relayed its answers. It kept 9 and changed 1: job 5428's languages, from `en, es` to `en`, because "native-level language skills in region" names no language, and Barcelona SDRs often cover other countries. Saved with `labeller: "claude-chat"`.
+- **Options considered:**
+  - Juan answers all 54 in the terminal (the plan on 18 Dec). He stopped after 10.
+  - A second Claude pass with no check.
+  - A second blind Claude pass, plus checks of the hardest calls. Chosen.
+- **Results:**
+  - **Spot check:** the second pass labelled the 20 agreed fields blind and matched all 20, so it found 0 shared mistakes. Juan had labelled 1 of them himself (job 1658's level) and matched too.
+  - **Phase 1:** all 27 of the pass's blind answers matched the reference, so none needed a keep-or-take question.
+  - **Disagreements:** across the 27 picks, Claude's label won 25 and v2's answer 2 (job 827's level, Juan's pick; job 4375's languages). The second pass picked Claude's label in 23 of the 25 it settled.
+  - **Agreement with Juan:** on Juan's 10, the pass's answer matched his final one in 9. On job 827 it said `junior`, where Juan chose `other`. Juan's answer stands.
+  - **Job 6014's stack:** Juan typed "Claude, Code" and meant one product. Fixed on his word to `Figma, Cursor, Claude Code`, which is also Claude's label.
+- **Limits, for the README:**
+  - **The second pass is Claude too.** It can share the first labeller's mistakes, so "0 of 20" in the spot check shows that Claude agrees with itself. It doesn't prove the shared answers right.
+  - **Its 23-of-25 lean towards Claude's labels can be read two ways:** the labels may be better (all 11 stack disagreements were real items, with the guide's "doesn't count" items already left out), or the two passes may share the same habits. The 10 hand answers are too few to tell: Juan's two picks went one each way.
+  - **Mistakes both models share aren't caught**, except by the spot check, and that check was done by Claude.
+

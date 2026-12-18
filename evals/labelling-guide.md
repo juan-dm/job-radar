@@ -11,12 +11,14 @@ The labels are made by Claude and checked by hand where Claude and the model dis
 1. `npm run eval -- export` writes the listings to `evals/data/listings.jsonl`. That file is gitignored, because companies wrote the text; run the export again on each machine.
 2. **Claude labels** a set of listings by following `evals/claude-labelling.md`: fresh subagents get this guide and the listings' text, nothing else. Their labels carry `labeller: "claude"`.
 3. `npm run eval -- answers` writes the model's stored answers to `evals/data/answers-v2.jsonl` (gitignored). Run it only after step 2, so no answer is on disk while Claude labels.
-4. **Juan reviews** with `python3 evals/label.py --review`. It asks three kinds of question, listing by listing:
+4. **The review**, with `python3 evals/label.py --review`. It asks three kinds of question, listing by listing:
    - **Two answers** (Claude and the model disagree): pick `1` or `2`, or type your own answer as in labelling (`-` for none). Whose each answer was is shown only after you pick.
    - **Label it yourself** (the model has no answer, or a spot-check field where both agree): type your answer without seeing theirs. If it differs, the other answer is shown: keep yours or take it.
    - Stacks are compared without the "doesn't count" items below, since prompt v2 included them.
 
-   Every answer is saved at once with `labeller: "juan"`. Stop with `q` and run it again to go on; `skip` leaves a question for next time. `--review --summary` shows counts and progress; `--review --list` shows each disagreement with both answers, so look at it only after the review.
+   Every answer is saved at once with `labeller: "juan"`. Stop with `q` and run it again to go on; `skip` leaves a question for next time. `--review --summary` shows counts and progress, and who answered; `--review --list` shows each disagreement with both answers, so look at it only after the review.
+
+   On the dev set Juan answered 10 questions this way, and a second blind Claude pass answered the rest (`evals/claude-review.md`, `labeller: "claude-review"`). The hardest 10 of those were checked in a separate Claude chat (`labeller: "claude-chat"`). docs/decisions.md, "Evals: disagreements settled by a second blind Claude pass".
 5. **By hand:** `python3 evals/label.py` shows the next listing that has no label, dev set first. `--split dev` labels only the dev set; `--job 6014` labels one listing again. Labels are saved after every listing to `evals/data/labels.jsonl`, which is committed. Stop at any time with `q`; the listing you were on isn't saved.
 
 On the PC, type `python` or `py` instead of `python3`. Tests: `python3 -m unittest discover evals`.
@@ -110,7 +112,7 @@ The language the job description is mainly written in. `label.py` suggests its g
 
 ## Label-only fields (not scored)
 
-Each label also records `listing_language`, `note`, `labeller` (`juan` or `claude`), `seconds` (time spent; empty for Claude's labels), `labelled_at`, `guide_version` and `split`. They help read the scores (by language, by doubt) and time the labelling; the model has no field to compare them with.
+Each label also records `listing_language`, `note`, `labeller` (`juan` or `claude`; each review entry has its own: `juan`, `claude-review` or `claude-chat`), `seconds` (time spent; empty for Claude's labels), `labelled_at`, `guide_version` and `split`. They help read the scores (by language, by doubt) and time the labelling; the model has no field to compare them with.
 
 ## Where this guide goes beyond prompt v2
 

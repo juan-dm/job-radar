@@ -2,7 +2,7 @@
 
 Source of truth for where the build is. Updated by `/wrap-up` at the end of every session.
 
-**Last updated:** 18 Dec 2026 (evening)
+**Last updated:** 19 Dec 2026 (night)
 **Current step:** 5 (evals), with step 3 (crawler) still watched to 20 Dec. Step 4 (AI extraction) is done (18 Dec), with one known gap: job 6014 (below). Step 2 is done for now: 188 companies, 159 with verified boards. The next growth is in Aug–Sep 2027, when internships are posted. Step 1 is done.
 
 ## Done
@@ -130,11 +130,16 @@ Source of truth for where the build is. Updated by `/wrap-up` at the end of ever
   - Claude vs v2 on the dev set: 27 fields disagree, in 24 listings. Level 2, role family 3, cities 4, languages 4, stack 11 (with the guide's "doesn't count" items left out on both sides), grad years 1, visa 2. That leaves 316 fields that agree.
   - `python3 evals/label.py --review`: 54 questions. 27 two-answer picks (options 1 and 2 in a fixed random order, whose is whose shown after the pick), job 6014's 7 fields labelled blind, and 20 spot-check fields labelled blind. Juan's answers carry `labeller: "juan"`. `evals/compare.py` holds the comparison rules, for `score.py` too.
 
+- 18–19 Dec, night: the 54 review questions settled (decisions.md, "Evals: disagreements settled by a second blind Claude pass"):
+  - Juan answered 10 by hand in `--review`, then switched plans: a second blind Claude subagent answered all 54 as the tool would have asked (`evals/claude-review.md`). Its answers stand for the 44 Juan hadn't done (`labeller: "claude-review"`); a separate Claude chat checked the hardest 10 of those (`claude-chat`) and changed 1 (job 5428's languages → `en`).
+  - Result: Claude's label won 25 of the 27 disagreements, v2's answer 2. Spot check: 0 shared mistakes in 20, found by the second Claude pass, which can share Claude's mistakes.
+  - `label.py` records who answered each question (`labeller`, reason, confidence; `record_check` for checks), and `--review --summary` counts them. Job 6014's stack fixed to `Claude Code` (Juan's typo).
+
 ## Known gaps
 - **Job 6014** (Deliveroo, Graduate Product Designer 2027, London): open, and still an error row from 17 Dec. The model wrote the start date as a full date twice, which the schema refuses. Fix in prompt v3 (accept a full date, keep the month), the first change the step 5 evals measure.
 
 ## Next action
-1. **Juan: run `python3 evals/label.py --review`** (54 questions; it saves as it goes, so it can be done in sittings). Then `python3 evals/label.py --review --summary` gives the spot-check result: copy it into "For the README" below. Then commit 3, `score.py` (v2 baseline on dev).
+1. **Commit 3, `score.py`** (v2 baseline on dev), plan agreed 19 Dec: per-field accuracy over the 50 with `compare.same` (stack not filtered; job 6014 wrong on all 7 fields), item-level precision and recall for cities, languages and stack, each field split by listing language, written to `evals/results/v2-dev.md` with every miss.
 2. Step 5 (evals), plan agreed 18 Dec (decisions.md, "Evals"): 174 listings frozen in `eval_listings` (at most 5 per company in a country; GB 28, ES 25, NL 21, DE 50 with 25 in German, FR 50 with 17 in French), 250 in Aug–Sep 2027. Dev 50 / test 124. Label fields: level, role family, cities, languages, stack, plus grad year and visa as quick fields; deadline dropped (v2 found one in 2 of 325 jobs and none of the 174). Labels and results in git. Commits: 1 migration + sample, 2 labelling guide + `label.py`, 3 `score.py` (v2 baseline on dev), 4 `eval run`, 5 README table, then prompt v3, then the GitHub Action (dev set on a prompt change).
 3. Step 3:
    1. **Watch 3 days of runs** (to 20 Dec) with `/back-to-work`'s crawl-health check: `last_scheduled_run` under 1 hour old, and `failed_runs_24h` and `boards_not_read_26h` at 0. Step 3 is done when the crawl runs daily without you and closed jobs disappear within 24 h.
@@ -152,8 +157,8 @@ Source of truth for where the build is. Updated by `/wrap-up` at the end of ever
    - Two [Check]s by hand: Booking.com's public jobs system (open any job's Apply link) and Bloomberg's Avature site.
 
 ## For the README
-- **Eval labels:** made by Claude (5 subagents, blind to the model's answers), then checked by hand by Juan wherever Claude and prompt v2 disagree (27 fields in the dev set, plus job 6014's 7 fields, where v2 failed). Mistakes both models share aren't caught, except in the spot check.
-- **Spot check:** not run yet. Fill in after the review: "Juan labelled N fields where Claude and v2 agree, blind: M were wrong." (`python3 evals/label.py --review --summary`, last line).
+- **Eval labels:** made by Claude (5 subagents, blind to the model's answers). Where Claude and prompt v2 disagree (27 fields in the dev set), plus job 6014's 7 fields where v2 failed, and 20 spot-check fields: 54 questions. Juan answered 10 by hand; a second blind Claude pass settled the other 44, and a separate Claude chat re-checked the 10 hardest of those (it changed 1). Mistakes both models share aren't caught, except by the spot check.
+- **Spot check:** 20 fields where Claude and v2 agree, labelled blind by the second Claude pass: 0 were wrong (Juan labelled 1 of them himself, and agreed). The second pass is Claude too, so it can share the labeller's mistakes: this shows Claude agrees with itself, not that the shared answers are right.
 
 ## Blocking
 - Nothing.
