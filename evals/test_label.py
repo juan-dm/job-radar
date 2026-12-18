@@ -178,7 +178,7 @@ class Recording(unittest.TestCase):
 
     def test_spot_check_kept_own_is_a_shared_mistake(self):
         labels = {1: claude_label(1)}
-        label.record_blind(labels[1], "cities", "spot", ["Munich"], kept_own=True)
+        label.record_blind(labels[1], "cities", "spot", ["Munich"], kept_blind=True)
         self.assertEqual(labels[1]["cities"], ["Munich"])
         self.assertEqual(labels[1]["spot_check"]["cities"]["claude"], ["Berlin"])
         plan = {"spot": [(1, "cities"), (1, "level")]}
@@ -186,10 +186,79 @@ class Recording(unittest.TestCase):
 
     def test_blind_for_a_failed_read_goes_in_review(self):
         entry = claude_label(1)
-        label.record_blind(entry, "level", "blind", "intern", kept_own=False)
+        label.record_blind(entry, "level", "blind", "intern", kept_blind=False)
         self.assertEqual(entry["review"]["level"]["picked"], "claude")
         self.assertIsNone(entry["review"]["level"]["v2"])
         self.assertNotIn("spot_check", entry)
+
+
+class ClaudeReviewAndJuansCheck(unittest.TestCase):
+    def test_review_pass_records_its_labeller_and_reason(self):
+        entry = claude_label(1)
+        label.record_choice(entry, "level", "v2", "junior", labeller="claude-review", reason='"2+ years"', confidence="high")
+        review = entry["review"]["level"]
+        self.assertEqual((review["labeller"], review["reason"], review["confidence"]), ("claude-review", '"2+ years"', "high"))
+        juans = claude_label(2)
+        label.record_choice(juans, "level", "v2", "junior")  # from the terminal: no reason asked
+        self.assertNotIn("reason", juans["review"]["level"])
+
+    def test_juan_overrules_a_pick(self):
+        entry = claude_label(1)
+        label.record_choice(entry, "level", "v2", "junior", labeller="claude-review", reason="r", confidence="low")
+        label.record_check(entry, "level", "choose", "claude")
+        review = entry["review"]["level"]
+        self.assertEqual(entry["level"], "intern")
+        self.assertEqual((review["labeller"], review["picked"]), ("juan", "claude"))
+        self.assertEqual(review["earlier"]["labeller"], "claude-review")
+        self.assertEqual(review["earlier"]["picked"], "v2")
+        self.assertNotIn("reason", review)  # the review's reason moved under earlier
+
+    def test_juan_agrees_with_a_blind_spot_answer(self):
+        labels = {1: claude_label(1)}
+        label.record_blind(labels[1], "grad_years", "spot", (2026, 2027), kept_blind=True, labeller="claude-review")
+        label.record_check(labels[1], "grad_years", "spot", "blind")
+        self.assertEqual((labels[1]["grad_year_min"], labels[1]["grad_year_max"]), (2026, 2027))
+        self.assertEqual(label.spot_mistakes(labels, {"spot": [(1, "grad_years")]}), (1, [(1, "grad_years")]))
+
+    def test_juan_takes_the_shared_answer_back(self):
+        labels = {1: claude_label(1)}
+        label.record_blind(labels[1], "cities", "spot", ["Munich"], kept_blind=True, labeller="claude-review")
+        label.record_check(labels[1], "cities", "spot", "shared")
+        self.assertEqual(labels[1]["cities"], ["Berlin"])
+        self.assertEqual(label.spot_mistakes(labels, {"spot": [(1, "cities")]}), (1, []))
+
+    def test_check_relayed_from_another_chat(self):
+        entry = claude_label(1, role_family="ai")
+        label.record_choice(entry, "role_family", "claude", "swe", labeller="claude-review", reason="r", confidence="low")
+        label.record_check(entry, "role_family", "choose", "claude", labeller="claude-chat")
+        review = entry["review"]["role_family"]
+        self.assertEqual((review["labeller"], review["earlier"]["labeller"]), ("claude-chat", "claude-review"))
+        self.assertEqual(entry["role_family"], "ai")
+
+    def test_check_takes_v2_or_claudes_stack_as_shown(self):
+        entry = claude_label(1, stack=["Python", "Excel"])
+        label.record_choice(entry, "stack", "v2", ["SQL"], labeller="claude-review")
+        label.record_check(entry, "stack", "choose", "claude")
+        self.assertEqual(entry["stack"], ["Python"])  # Excel left out, as the question showed it
+        label.record_check(entry, "stack", "choose", "v2")
+        self.assertEqual(entry["stack"], ["SQL"])
+
+    def test_check_refuses_the_wrong_kind_or_a_missing_value(self):
+        entry = claude_label(1)
+        label.record_blind(entry, "level", "blind", "junior", kept_blind=True, labeller="claude-review")
+        with self.assertRaises(ValueError):
+            label.record_check(entry, "level", "choose", "claude")
+        with self.assertRaises(ValueError):
+            label.record_check(entry, "level", "blind", "own")
+        label.record_check(entry, "level", "blind", "claude")
+        self.assertEqual(entry["level"], "intern")
+
+    def test_juan_types_his_own(self):
+        entry = claude_label(1)
+        label.record_blind(entry, "stack", "blind", ["Go"], kept_blind=True, labeller="claude-review")
+        label.record_check(entry, "stack", "blind", "own", own=["Rust"])
+        self.assertEqual(entry["stack"], ["Rust"])
+        self.assertEqual(entry["review"]["stack"]["own"], ["Rust"])
 
 
 class ClaudePickSavesStackAsShown(unittest.TestCase):

@@ -16,7 +16,8 @@ by `npm run eval -- answers`, and shows the two answers as options 1 and 2
 without saying whose is whose until you pick. The rules for each field:
 evals/labelling-guide.md. Why Claude labels and Juan reviews:
 docs/decisions.md, "Evals: Claude labels, checked by hand where Claude and
-v2 disagree".
+v2 disagree". On the dev set a second Claude pass answered the review
+questions instead, and Juan checked 10 (evals/claude-review.md).
 
 Standard library only, so it runs with any Python 3.10 or later, on the
 Mac or the PC, without installing anything.
@@ -431,7 +432,10 @@ def label_listing(listing: dict, progress: str, colour: bool) -> dict | None:
 #   spot:   SPOT_CHECK_SIZE fields where both agree. Juan labels the field blind, then
 #           sees the shared answer if his differs. Fixes found here are shared mistakes.
 # Choices go in the label: `review` (choose and blind) or `spot_check`, one entry per
-# field, each with labeller "juan" and Claude's original value.
+# field, each with Claude's original value and its labeller: "juan" from the terminal, or
+# "claude-review" from the second Claude pass (evals/claude-review.md). A check of a
+# claude-review answer (record_check) sets the checker as labeller ("juan", or "claude-chat"
+# for checks relayed from a separate Claude chat) and keeps the review's under `earlier`.
 
 FIELD_NAMES = {
     "level": "Level",
@@ -523,33 +527,69 @@ def now() -> str:
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
 
 
-def record_choice(label: dict, field: str, picked: str, model_answer, own=None) -> None:
-    """Saves Juan's pick for a disagreement: picked is 'claude', REVIEW_AGAINST or 'own'. The
+def why(reason: str | None, confidence: str | None) -> dict:
+    """The claude-review pass's reason and confidence, for its entries; Juan's have neither."""
+    return {key: value for key, value in (("reason", reason), ("confidence", confidence)) if value is not None}
+
+
+def record_choice(label: dict, field: str, picked: str, model_answer, own=None,
+                  labeller: str = "juan", reason: str | None = None, confidence: str | None = None) -> None:
+    """Saves the pick for a disagreement: picked is 'claude', REVIEW_AGAINST or 'own'. The
     saved value is the one shown (compare.for_review); the entry keeps Claude's as labelled."""
     original = claude_value(label, field)
     final = {"claude": for_review(field, original), REVIEW_AGAINST: model_answer, "own": own}[picked]
     set_value(label, field, final)
     label.setdefault("review", {})[field] = {
-        "labeller": "juan",
+        "labeller": labeller,
         "picked": picked,
         "claude": to_json(field, original),
         REVIEW_AGAINST: to_json(field, model_answer),
+        **({"own": to_json(field, own)} if picked == "own" else {}),
+        **why(reason, confidence),
         "reviewed_at": now(),
     }
 
 
-def record_blind(label: dict, field: str, kind: str, juan, kept_own: bool) -> None:
-    """Saves a field Juan labelled blind. kind 'blind' (the model had no answer) goes in
-    `review`; 'spot' in `spot_check`. kept_own: Juan's value replaces Claude's."""
+def record_blind(label: dict, field: str, kind: str, blind, kept_blind: bool,
+                 labeller: str = "juan", reason: str | None = None, confidence: str | None = None) -> None:
+    """Saves a field labelled blind. kind 'blind' (the model had no answer) goes in `review`;
+    'spot' in `spot_check`. kept_blind: the blind value replaces Claude's."""
     original = claude_value(label, field)
-    entry = {"labeller": "juan", "claude": to_json(field, original), "juan_blind": to_json(field, juan)}
+    entry = {"labeller": labeller, "claude": to_json(field, original), "blind": to_json(field, blind), **why(reason, confidence)}
     if kind == "spot":
-        entry.update({"kept": "own" if kept_own else "shared", "checked_at": now()})
+        entry.update({"kept": "blind" if kept_blind else "shared", "checked_at": now()})
         label.setdefault("spot_check", {})[field] = entry
     else:
-        entry.update({"picked": "own" if kept_own else "claude", REVIEW_AGAINST: None, "reviewed_at": now()})
+        entry.update({"picked": "blind" if kept_blind else "claude", REVIEW_AGAINST: None, "reviewed_at": now()})
         label.setdefault("review", {})[field] = entry
-    set_value(label, field, juan if kept_own else original)
+    set_value(label, field, blind if kept_blind else original)
+
+
+def record_check(label: dict, field: str, kind: str, picked: str, own=None, labeller: str = "juan") -> None:
+    """Saves a check of an answer the claude-review pass gave. picked is one of that
+    question's options: for choose 'claude' or REVIEW_AGAINST, for blind 'blind' or 'claude',
+    for spot 'blind' or 'shared'; or 'own' with the checker's value. The entry's labeller
+    becomes the checker and the review's own pick moves under `earlier`."""
+    entry = label["spot_check" if kind == "spot" else "review"][field]
+    if kind != "spot" and (entry[REVIEW_AGAINST] is None) != (kind == "blind"):
+        raise ValueError(f"{field} is a {'blind' if entry[REVIEW_AGAINST] is None else 'choose'} question, not {kind}")
+    if picked == "own" and own is None:
+        raise ValueError("picked 'own' needs the value")
+    key = "kept" if kind == "spot" else "picked"
+    original = claude_value(label, field)
+    if picked == "own":
+        final = own
+    elif picked == "blind":
+        final = entry["blind"]
+    elif picked == REVIEW_AGAINST:
+        final = entry[REVIEW_AGAINST]
+    else:  # 'claude' or 'shared': Claude's value, as shown in that question
+        final = for_review(field, original) if kind == "choose" else original
+    final = tuple(final) if field == "grad_years" else final
+    earlier = {name: entry.pop(name) for name in ("labeller", key, "own", "reason", "confidence", "reviewed_at", "checked_at") if name in entry}
+    entry.update({"labeller": labeller, key: picked, **({"own": to_json(field, own)} if picked == "own" else {}),
+                  "earlier": earlier, "checked_at": now()})
+    set_value(label, field, final)
 
 
 def ask_choice(label: dict, field: str, model_answer) -> bool:
@@ -594,7 +634,7 @@ def ask_blind(label: dict, field: str, kind: str, hits: dict[str, list[str]]) ->
     juan = ask_field(field, hits)
     reference = claude_value(label, field)
     if same(field, for_review(field, juan), for_review(field, reference)):
-        record_blind(label, field, kind, juan, kept_own=False)
+        record_blind(label, field, kind, juan, kept_blind=False)
         print("  Same as Claude's label. Saved." if kind == "blind" else "  Same as the shared answer. Saved.")
         return
     who = "Claude's label" if kind == "blind" else f"Claude and {REVIEW_AGAINST} both said"
@@ -607,16 +647,16 @@ def ask_blind(label: dict, field: str, kind: str, hits: dict[str, list[str]]) ->
         if choice == "q":
             raise Quit
         if choice in ("", "t"):
-            record_blind(label, field, kind, juan, kept_own=choice == "")
+            record_blind(label, field, kind, juan, kept_blind=choice == "")
             print(f"  Saved: {show(field, field_value(label, field))}.")
             return
 
 
 def spot_mistakes(labels: dict[int, dict], plan: dict) -> tuple[int, list[tuple[int, str]]]:
-    """Spot-checked fields done so far, and those where Juan kept his own value: mistakes
-    Claude and the model shared."""
+    """Spot-checked fields done so far, and those where the shared answer was replaced:
+    mistakes Claude and the model shared."""
     done = [(job_id, field) for job_id, field in plan["spot"] if is_done(labels[job_id], field, "spot")]
-    mistakes = [(job_id, field) for job_id, field in done if labels[job_id]["spot_check"][field]["kept"] == "own"]
+    mistakes = [(job_id, field) for job_id, field in done if labels[job_id]["spot_check"][field]["kept"] != "shared"]
     return len(done), mistakes
 
 
@@ -643,6 +683,13 @@ def summary(listings: dict[int, dict], labels: dict[int, dict], answers: dict[in
     asks += [("spot", pair) for pair in plan["spot"]]
     done = sum(1 for kind, (job, field) in asks if is_done(labels[job], field, kind))
     lines.append(f"\nQuestions in --review: {len(asks)}; answered so far: {done}.")
+    by_whom: dict[str, int] = {}
+    for kind, (job, field) in asks:
+        if is_done(labels[job], field, kind):
+            entry = labels[job]["spot_check" if kind == "spot" else "review"][field]
+            by_whom[entry["labeller"]] = by_whom.get(entry["labeller"], 0) + 1
+    if by_whom:
+        lines.append("Answered by: " + ", ".join(f"{who} {count}" for who, count in sorted(by_whom.items())) + ".")
     spot_done, mistakes = spot_mistakes(labels, plan)
     found = ", ".join(f"job {job} {field}" for job, field in mistakes) or "none"
     lines.append(f"Spot check: {spot_done} of {len(plan['spot'])} checked; mistakes both made: {len(mistakes)} ({found}).")
@@ -652,7 +699,7 @@ def summary(listings: dict[int, dict], labels: dict[int, dict], answers: dict[in
         for job, field in plan["choose"]:
             label, listing = labels[job], listings.get(job, {})
             entry = label.get("review", {}).get(field)
-            outcome = f"  → Juan: {entry['picked']}" if entry else ""
+            outcome = f"  → {entry['labeller']}: {entry['picked']}" if entry else ""
             lines.append(
                 f"  job {job} · {listing.get('company', '?')} · {listing.get('title', '?')[:50]} · {field}: "
                 f"{show(field, for_review(field, claude_value(label, field)))} | "
