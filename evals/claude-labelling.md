@@ -1,10 +1,10 @@
 # Brief for Claude labelling the eval listings
 
-The eval labels are made by Claude subagents and checked by hand where Claude and the model under test disagree (docs/decisions.md, "Evals: Claude labels, checked by hand where Claude and v2 disagree"). Each subagent gets this brief with the three paths filled in, and nothing else about the project.
+The eval labels are made by Claude subagents. Where Claude and the model under test disagree, a second blind Claude pass settles it (`evals/claude-review.md`); on the dev set Juan also checked some by hand, on the test set nobody did (docs/decisions.md, "Evals: Claude labels, …" and "Evals: the test set, …"). Each subagent gets this brief with the three paths filled in, and nothing else about the project. Dev: 5 subagents of 10 listings. Test: 12 subagents of 10–11.
 
 How it's run (from a Claude Code session in the repo):
 
-1. Split the listings to label into batches of about 10 from `evals/data/listings.jsonl`, keeping only `job_id`, `language_guess` and `text`. Write each batch to a scratch folder outside the repo. **Do this before `npm run eval -- answers`**, so no model answers are on disk while the subagents work.
+1. Split the listings to label into batches of about 10 from `evals/data/listings.jsonl`, keeping only `job_id`, `language_guess` and `text`. Write each batch to a scratch folder outside the repo. **No model answers may be on disk while the subagents work:** do this before `npm run eval -- answers`, or, if `evals/data/answers-*.jsonl` already exists (as it did for the test set), move it out of the repo first and write it again once the labels are saved. For the test set the rewritten file was byte-for-byte the one moved out.
 2. Start one fresh subagent per batch (not a fork: a fork inherits the session, which may have seen model answers), with the brief below.
 3. Check every returned label with `label.py`'s parsers, then add `split`, `labeller: "claude"`, `guide_version`, `seconds: null` and `labelled_at`, and save with `label.save_labels`.
 

@@ -1,13 +1,13 @@
 # Brief for the Claude review pass
 
-The review questions that `python3 evals/label.py --review` would ask Juan were answered instead by a second Claude pass, and Juan checked the hardest 10 in chat (docs/decisions.md, "Evals: disagreements settled by a second blind Claude pass"). This is the exact brief the review subagent got, in two messages, with the paths filled in.
+The review questions that `python3 evals/label.py --review` would ask Juan were answered instead by a second Claude pass. On the dev set Juan checked the hardest 10 in chat (docs/decisions.md, "Evals: disagreements settled by a second blind Claude pass"); on the test set nobody checked them by hand ("Evals: the test set, …"). This is the exact brief the review subagents got, in two messages, with the paths filled in.
 
 How it's run (from a Claude Code session in the repo):
 
 1. Write the listings that have review questions to a scratch folder outside the repo, one text file each (`<job_id>.txt`, the listing's `text`). Write phase 1's questions: every field `--review` asks blind (fields with no model answer, and the spot-check fields), as `q`, `job_id`, `field` and `listing`. Nothing in the folder holds an answer yet.
-2. Start one fresh subagent (not a fork: a fork inherits a session that has seen the answers) with message 1.
+2. Start one fresh subagent (not a fork: a fork inherits a session that has seen the answers) with message 1. Over 60 questions, split the listings into two groups with about the same number of questions, each in its own folder for its own subagent (test set: 88 questions, two groups of 44).
 3. When phase 1 is back, compare each blind answer with the reference (`label.py`'s `same`, stacks through `compare.for_review`). Write phase 2's questions: each blind answer that differs, with the reference, and each two-answer question, with the options in `label.py`'s order (`claude_first`). Send message 2 to the same subagent.
-4. Save each answer with `label.py`'s `record_choice` and `record_blind`, with `labeller="claude-review"` and the reason and confidence.
+4. Save each answer with `label.py`'s `record_choice` and `record_blind`, with `labeller="claude-review"` and the reason and confidence. A blind answer replaces the reference only if phase 2's compare question says "yours"; that answer's reason and confidence are the ones saved.
 
 ---
 

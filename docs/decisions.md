@@ -502,3 +502,24 @@ One entry per significant decision: what was decided, the options considered, an
   - **Other misses that prompt v3 targets:** "must have the right to work" read as visa `not_stated` (jobs 4671, 6560); a talent pool read as `junior` (5428); a start year read as a graduation year (2267); job 6014's date format.
   - The scores measure agreement with Claude-made labels: see the two entries above for how they were checked and what that can't catch.
 
+### 2026-12-19: Evals: the test set, labelled by Claude and settled by the second blind pass, with no hand check
+- **Decision (Juan's call):** the test set's 124 labels are made with the dev set's pipeline, minus its human part, and before prompt v3 and the `eval run` command:
+  - **Labels:** 12 fresh Claude Code subagents (not forks), 10–11 listings each, with the same brief (`evals/claude-labelling.md`). All 124 passed `label.py`'s checks. Saved with `labeller: "claude"` and guide version 2.
+  - **Settling:** `python3 evals/label.py --review --split test` found 88 questions: 68 fields where Claude and v2 disagree, in 54 listings (level 7, role family 15, cities 5, languages 11, stack 26, graduation years 3, visa 1), no failed reads, and 20 spot-check fields. Two fresh review subagents, 44 questions each, split by listing, answered them with the same two-phase brief (`evals/claude-review.md`). Saved with `labeller: "claude-review"`.
+  - **No hand check:** Juan answered none, and no separate chat checked the hardest calls.
+- **Options considered:** the dev pipeline in full (Juan answers some questions, a separate chat checks the 10 hardest); the same without the human part; labelling the test set later. Chosen: without the human part, now.
+- **Why:**
+  - **Before prompt v3:** v2's test score is the README's baseline. Labelling the test set before any v3 work means nothing learned while tuning v3 on dev can shape the test labels.
+  - **No hand check:** on dev the checks changed little (the separate chat changed 1 of 10; Juan's 10 matched the second pass's answer in 9). The time goes to prompt v3 instead.
+- **Kept blind:**
+  - v2's answers file (`evals/data/answers-v2.jsonl`, all 174 listings) was already on disk from the dev review. It was moved out of the repo before the batches were written, and written again with `npm run eval -- answers` (stored answers, no Gemini requests) once the labels were saved. The new file was byte-for-byte the old one (SHA-256 checked).
+  - The labellers were fresh agents, given only the guide and their batch.
+- **Review per split:** `--review` built one plan over every label, so adding test labels would have changed the dev set's spot-check sample. Now each split has its own plan and its own 20 spot-check fields. The dev set's 54 questions are unchanged (27 picks, 7 blind, 20 spot from 316 agreed fields, checked against the old code).
+- **Results:**
+  - **Spot check:** the second pass labelled the 20 agreed fields blind and matched all 20, so phase 2 had no keep-or-take questions: 0 shared mistakes found.
+  - **Disagreements:** Claude's label won 65 of 68, v2's answer 3 (job 834's graduation years, 1624's stack, 4269's role family), all three with low confidence.
+  - Low confidence on 7 answers in all: jobs 834, 1624, 3597, 4269, 6553, 6565, 9027.
+- **Limits, for the README:**
+  - **Nobody checked the test labels by hand.** Every label is Claude's, and Claude settled every disagreement. The test score measures agreement with Claude's reading of the guide.
+  - The 65-of-68 lean towards Claude's labels can be read two ways, as on dev (entry above). With no hand check on test, there's nothing to tell them apart.
+  - The spot check was done by Claude too, so "0 of 20" shows that Claude agrees with itself.
