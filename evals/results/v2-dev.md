@@ -4,17 +4,45 @@
 
 Accuracy is the share of listings where the whole field matches the label. For the list fields, precision is the share of the model's items that are in the label, and recall the share of the label's items the model found. A failed read adds the label's items to recall's count and none to precision's.
 
-| Field | Accuracy | Precision | Recall | en (42) | de (5) | fr (3) |
-|---|---|---|---|---|---|---|
-| Level | 96% (48/50) |  |  | 95% | 100% | 100% |
-| Role family | 92% (46/50) |  |  | 93% | 80% | 100% |
-| Cities | 90% (45/50) | 100% (63/63) | 90% (63/70) | 90% | 100% | 67% |
-| Languages | 92% (46/50) | 95% (52/55) | 100% (52/52) | 90% | 100% | 100% |
-| Stack | 60% (30/50) | 86% (108/125) | 74% (108/145) | 60% | 60% | 67% |
-| Grad years | 96% (48/50) |  |  | 95% | 100% | 100% |
-| Visa | 94% (47/50) |  |  | 93% | 100% | 100% |
+| Field | Accuracy | Precision | Recall |
+|---|---|---|---|
+| Level | 96% (48/50) |  |  |
+| Role family | 92% (46/50) |  |  |
+| Cities | 90% (45/50) | 100% (63/63) | 90% (63/70) |
+| Languages | 92% (46/50) | 95% (52/55) | 100% (52/52) |
+| Stack | 60% (30/50) | 86% (108/125) | 74% (108/145) |
+| Grad years | 96% (48/50) |  |  |
+| Visa | 94% (47/50) |  |  |
 
 Target (build plan): at least 90% on level and role family. Met.
+
+## By listing language and by country
+
+Accuracy per group, with listings right / listings in the group. The language is the one the listing is written in (the label's); the country is the listing's in the sample. A group under 20 listings is marked "too small": one listing moves its score by more than 5 points, so it can't be compared with the other groups or between prompts.
+
+### By listing language
+
+| Field | en (42) | de (5, too small) | fr (3, too small) |
+|---|---|---|---|
+| Level | 95% (40/42) | 100% (5/5) | 100% (3/3) |
+| Role family | 93% (39/42) | 80% (4/5) | 100% (3/3) |
+| Cities | 90% (38/42) | 100% (5/5) | 67% (2/3) |
+| Languages | 90% (38/42) | 100% (5/5) | 100% (3/3) |
+| Stack | 60% (25/42) | 60% (3/5) | 67% (2/3) |
+| Grad years | 95% (40/42) | 100% (5/5) | 100% (3/3) |
+| Visa | 93% (39/42) | 100% (5/5) | 100% (3/3) |
+
+### By country
+
+| Field | DE (10, too small) | ES (10, too small) | FR (10, too small) | GB (10, too small) | NL (10, too small) |
+|---|---|---|---|---|---|
+| Level | 100% (10/10) | 90% (9/10) | 100% (10/10) | 90% (9/10) | 100% (10/10) |
+| Role family | 80% (8/10) | 100% (10/10) | 100% (10/10) | 80% (8/10) | 100% (10/10) |
+| Cities | 90% (9/10) | 90% (9/10) | 80% (8/10) | 90% (9/10) | 100% (10/10) |
+| Languages | 100% (10/10) | 80% (8/10) | 100% (10/10) | 80% (8/10) | 100% (10/10) |
+| Stack | 70% (7/10) | 60% (6/10) | 50% (5/10) | 50% (5/10) | 70% (7/10) |
+| Grad years | 100% (10/10) | 100% (10/10) | 100% (10/10) | 90% (9/10) | 90% (9/10) |
+| Visa | 100% (10/10) | 90% (9/10) | 90% (9/10) | 90% (9/10) | 100% (10/10) |
 
 ## Misses
 

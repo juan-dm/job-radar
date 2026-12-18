@@ -75,21 +75,39 @@ class PrecisionAndRecall(unittest.TestCase):
         self.assertEqual((stack["shared"], stack["in_answers"], stack["in_labels"]), (0, 0, 2))
 
 
-class ByLanguage(unittest.TestCase):
-    def test_split_by_listing_language(self):
+class ByGroup(unittest.TestCase):
+    def test_split_by_listing_language_and_country(self):
         labels = [label(1, "en"), label(2, "de"), label(3, "de")]
         answers = {1: answer(labels[0]), 2: answer(labels[1], level="other"), 3: answer(labels[2])}
-        self.assertEqual(score.score(labels, answers)["level"]["by_language"], {"en": [1, 1], "de": [1, 2]})
+        by = score.score(labels, answers, {1: "GB", 2: "DE", 3: "FR"})["level"]["by"]
+        self.assertEqual(by["language"], {"en": [1, 1], "de": [1, 2]})
+        self.assertEqual(by["country"], {"GB": [1, 1], "DE": [0, 1], "FR": [1, 1]})
+
+    def test_no_country_known(self):
+        labels = [label(1)]
+        self.assertEqual(score.score(labels, {1: answer(labels[0])})["level"]["by"]["country"], {"?": [1, 1]})
+
+    def test_counts_in_every_cell_and_small_groups_marked(self):
+        labels = [label(job, "en") for job in range(1, 21)] + [label(21, "de")]
+        answers = {job: answer(labels[job - 1]) for job in range(1, 21)} | {21: {"job_id": 21, "error": "x"}}
+        countries = {job: "DE" for job in range(1, 22)}
+        lines = score.group_table(score.score(labels, answers, countries), "language")
+        self.assertEqual(lines[0], "| Field | en (20) | de (1, too small) |")  # 20 is enough
+        self.assertEqual(lines[2], "| Level | 100% (20/20) | 0% (0/1) |")
+        self.assertEqual(score.group_table(score.score(labels, answers, countries), "country")[0], "| Field | DE (21) |")
 
 
 class Render(unittest.TestCase):
     def test_table_target_and_misses(self):
         labels = [label(1, "en"), label(2, "de")]
         answers = {1: answer(labels[0]), 2: {"job_id": 2, "error": "x"}}
-        text = score.render(score.score(labels, answers), "v2", "dev", labels)
-        self.assertIn("| Field | Accuracy | Precision | Recall | de (1) | en (1) |", text)  # equal counts: alphabetical
-        self.assertIn("| Level | 50% (1/2) |  |  | 0% | 100% |", text)
-        self.assertIn("| Stack | 50% (1/2) | 100% (2/2) | 50% (2/4) |", text)
+        text = score.render(score.score(labels, answers, {1: "GB", 2: "DE"}), "v2", "dev", labels)
+        self.assertIn("| Field | Accuracy | Precision | Recall |\n", text)
+        self.assertIn("| Level | 50% (1/2) |  |  |\n", text)
+        self.assertIn("| Stack | 50% (1/2) | 100% (2/2) | 50% (2/4) |\n", text)
+        self.assertIn("| Field | de (1, too small) | en (1, too small) |", text)  # equal counts: alphabetical
+        self.assertIn("| Level | 0% (0/1) | 100% (1/1) |", text)
+        self.assertIn("| Field | DE (1, too small) | GB (1, too small) |", text)
         self.assertIn("Failed reads, wrong on every field: job 2.", text)
         self.assertIn("Met on: neither.", text)
         self.assertIn("- job 2: intern · failed read", text)
@@ -98,7 +116,7 @@ class Render(unittest.TestCase):
     def test_target_met_and_a_label_without_language(self):
         labels = [label(1, language=None)]
         text = score.render(score.score(labels, {1: answer(labels[0])}), "v2", "dev", labels)
-        self.assertIn("| ? (1) |", text)
+        self.assertIn("| ? (1, too small) |", text)
         self.assertIn("level and role family. Met.", text)
 
     def test_long_or_multiline_answers_are_kept_short(self):
