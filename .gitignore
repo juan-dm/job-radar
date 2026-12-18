@@ -5,6 +5,8 @@ private/
 
 # eval listings' text: written by `npm run eval -- export`, kept out of the public repo (companies wrote it)
 evals/data/listings.jsonl
+# the model's stored answers for them: written by `npm run eval -- answers`, a local copy of job_extractions
+evals/data/answers-*.jsonl
 evals/data/*.tmp
 
 # python (evals/)

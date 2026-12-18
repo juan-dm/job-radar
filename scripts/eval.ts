@@ -6,6 +6,7 @@
  *      npm run eval -- sample                    (pick them and freeze their text in eval_listings)
  *      npm run eval -- sample --replace          (delete the sample and pick again: only before labelling starts)
  *      npm run eval -- export                    (write the frozen listings to evals/data/listings.jsonl for label.py)
+ *      npm run eval -- answers                   (write the stored answers for those listings, for label.py --review)
  *
  * The pool is every open job in our 5 countries that the current prompt
  * and model (lib/extract/config.ts) have read on the text it has now, so
@@ -58,14 +59,20 @@ async function main() {
     },
   });
   const command = positionals[0];
-  if (command !== "sample" && command !== "export") {
-    throw new Error("Usage: npm run eval -- sample [--dry-run] [--list] [--replace]  |  npm run eval -- export");
+  if (command !== "sample" && command !== "export" && command !== "answers") {
+    throw new Error(
+      "Usage: npm run eval -- sample [--dry-run] [--list] [--replace]  |  npm run eval -- export  |  npm run eval -- answers",
+    );
   }
 
   loadEnvFile(".env.local");
   const db = createAdminClient();
   if (command === "export") {
     await exportListings(db);
+    return;
+  }
+  if (command === "answers") {
+    await exportAnswers(db);
     return;
   }
   const pool = await loadPool(db);
@@ -331,6 +338,85 @@ async function exportListings(db: SupabaseClient) {
   writeFileSync(LISTINGS_FILE, `${lines.join("\n")}\n`, "utf8");
   const dev = rows.filter((row) => row.split === "dev").length;
   console.log(`Wrote ${rows.length} listings (dev ${dev}, test ${rows.length - dev}) to ${LISTINGS_FILE}. It's gitignored.`);
+}
+
+/** Where `answers` writes the stored answers: one file per prompt version. Gitignored, like the listings. */
+const answersFile = (version: string) => `evals/data/answers-${version}.jsonl`;
+
+/**
+ * Writes the current prompt and model's stored answers (lib/extract/config.ts)
+ * for every eval listing to answersFile(PROMPT_VERSION), one JSON object per
+ * line, sorted by job id. label.py --review compares them with the labels.
+ *
+ * Only answers read on the frozen text count: an answer whose
+ * description_hash differs from the listing's read other text, so it's
+ * left out and counted. A failed read keeps its row, with `error` set and
+ * the fields empty, as production has it.
+ *
+ * Kept apart from `export` on purpose: labelling is done before any answer
+ * is on disk, so the labels stay blind (evals/claude-labelling.md).
+ */
+async function exportAnswers(db: SupabaseClient) {
+  const listings = await readAll<{ job_id: number; description_hash: string }>("reading eval_listings", (from, to) =>
+    db.from("eval_listings").select("job_id, description_hash").order("job_id").range(from, to),
+  );
+  if (listings.length === 0) throw new Error("eval_listings is empty: run `npm run eval -- sample` first");
+  const frozen = new Map(listings.map((listing) => [listing.job_id, listing.description_hash]));
+
+  type Answer = {
+    job_id: number;
+    description_hash: string | null;
+    error: string | null;
+    level: string | null;
+    role_family: string | null;
+    cities: string[];
+    languages_required: string[];
+    stack: string[];
+    grad_year_min: number | null;
+    grad_year_max: number | null;
+    visa_sponsorship: string | null;
+  };
+  const rows: Answer[] = [];
+  for (const piece of chunks([...frozen.keys()])) {
+    const { data, error } = await db
+      .from("job_extractions")
+      .select(
+        "job_id, description_hash, error, level, role_family, cities, languages_required, stack, grad_year_min, grad_year_max, visa_sponsorship",
+      )
+      .eq("prompt_version", PROMPT_VERSION)
+      .eq("provider", PROVIDER)
+      .eq("model", MODEL)
+      .in("job_id", piece);
+    throwIf(error, "reading job_extractions");
+    rows.push(...(data as Answer[]));
+  }
+
+  const kept = rows.filter((row) => row.description_hash === frozen.get(row.job_id)).sort((a, b) => a.job_id - b.job_id);
+  const lines = kept.map((row) =>
+    JSON.stringify({
+      job_id: row.job_id,
+      prompt_version: PROMPT_VERSION,
+      provider: PROVIDER,
+      model: MODEL,
+      error: row.error,
+      level: row.level,
+      role_family: row.role_family,
+      cities: row.cities,
+      languages_required: row.languages_required,
+      stack: row.stack,
+      grad_year_min: row.grad_year_min,
+      grad_year_max: row.grad_year_max,
+      visa_sponsorship: row.visa_sponsorship,
+    }),
+  );
+  const file = answersFile(PROMPT_VERSION);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, `${lines.join("\n")}\n`, "utf8");
+  const failed = kept.filter((row) => row.error !== null).length;
+  console.log(
+    `Wrote ${kept.length} answers from ${PROVIDER} ${MODEL}, prompt ${PROMPT_VERSION} (${failed} failed reads), to ${file}. ` +
+      `Left out: ${frozen.size - rows.length} listings with no answer, ${rows.length - kept.length} read on other text. It's gitignored.`,
+  );
 }
 
 main().catch((err) => {
