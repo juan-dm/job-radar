@@ -534,3 +534,19 @@ One entry per significant decision: what was decided, the options considered, an
   - **German listings:** role family 67% (14 of 21), against 92% in English. 21 listings is just over the bar, so it's one to watch in v3, not yet a firm finding.
   - **Dev and test differ** (role family 92% vs 89%, stack 60% vs 69%). On 50 listings one listing is 2 points: dev compares prompts, test gives the headline.
   - The test set is scored again only for a version that ships.
+
+### 2026-12-19: Evals: eval runs and their own answers table
+- **Decision:** `npm run eval -- run --prompt <version> --split dev|test [--limit N] [--dry-run]` (`lib/eval/run.ts`) reads the frozen eval listings with a prompt version, through production's code (`extractJob`, the free tier's limiter), and then writes that version's answers file for `score.py`.
+  - **Answers in a new table, `eval_answers`:** one row per listing, prompt version, provider and model, with `job_extractions`' columns and checks. RLS on, no policies, no grants.
+  - **Runs logged in `extraction_runs`, trigger `eval`:** requests, tokens and cost, like every run.
+  - **Stops at 350 requests used that day**, counting every run, which leaves 150 for production.
+  - **Carries on:** listings with an answer on their frozen text are skipped, so a run cut off by the cap continues next time. A failed read keeps its error row and isn't retried, as in production.
+  - **Frozen prompts only,** as in production: each draft becomes a new version (v3, v4 …).
+  - **Not production's own prompt:** `run --prompt v2` is refused, since v2's answers are already stored and new ones would replace them in the answers file.
+  - `npm run eval -- answers --prompt <version>` takes an eval run's answer first, then production's (`mergeAnswers`), so v2's file is still built from `job_extractions`. Re-exported after the change: byte-for-byte the same.
+- **Options considered:**
+  - Where answers go: `job_extractions` (production's table, which step 6 will read: an unshipped prompt's answers mustn't mix with it, and they read the frozen text, not the job's current one); only a gitignored file (lost between the Mac and the PC, and free-tier requests are too scarce to repeat); a table of their own. Chosen: their own table.
+  - Unfrozen drafts on dev with a fingerprint per answer. More code, and an answer could drift from the text it came from. Frozen versions are already the rule.
+- **Why it shares `extraction_runs`:** the daily count (`requestsSince`) and the "run still going" check read that table, so an eval run and a scheduled run can't overlap or overrun the free tier together. `/back-to-work`'s health query counts failed eval runs too; its "last scheduled" lines look only at trigger `schedule`.
+- **Shared code:** `lib/extract/run.ts` exports its run-log helpers (`startRun` with a prompt version, `updateRun`, `requestsSince`, `runGoing`) and a new `createCountingLlm`, which both runs use to add up every reply's tokens.
+- **Applied** with `npx supabase db push --remote --yes` (migration `20261218233539`). Checked on the live database: RLS on, no policies, no public grants, the `run_id` index, and the trigger check allowing `eval`.

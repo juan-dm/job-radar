@@ -7,14 +7,21 @@
  *      npm run eval -- sample --replace          (delete the sample and pick again: only before labelling starts)
  *      npm run eval -- export                    (write the frozen listings to evals/data/listings.jsonl for label.py)
  *      npm run eval -- answers                   (write the stored answers for those listings, for label.py --review)
+ *      npm run eval -- answers --prompt v3       (the same for another prompt version, for score.py)
+ *      npm run eval -- run --prompt v3 --split dev --dry-run   (what a run would read; no requests)
+ *      npm run eval -- run --prompt v3 --split dev [--limit N] (read them with the model, then write the answers)
  *
  * The pool is every open job in our 5 countries that the current prompt
  * and model (lib/extract/config.ts) have read on the text it has now, so
  * the first scores need no new requests to the model. Which listings and
  * why: lib/eval/sample.ts and docs/decisions.md, "Evals".
  *
- * Needs NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SECRET_KEY in .env.local.
- * The keys are only read here, never printed.
+ * `run` reads the frozen listings with a prompt version (lib/eval/run.ts),
+ * stores the answers in eval_answers and stops at 350 requests used that
+ * day. Use the test set only for a version that ships.
+ *
+ * Needs NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SECRET_KEY in .env.local, and
+ * GEMINI_API_KEY for `run`. The keys are only read here, never printed.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
@@ -22,9 +29,11 @@ import { loadEnvFile } from "node:process";
 import { parseArgs } from "node:util";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { chunks, readAll, throwIf } from "../lib/crawler/store";
+import { mergeAnswers, planEval, runEval, type Split } from "../lib/eval/run";
 import { guessLanguage, pickSample, COUNTRIES, LANGUAGES, PER_COMPANY, type Language, type Picked } from "../lib/eval/sample";
 import { MODEL, PROMPT_VERSION, PROVIDER } from "../lib/extract/config";
 import { listingText } from "../lib/extract/extract";
+import { frozenProblem } from "../lib/extract/prompts";
 import { createAdminClient } from "../lib/supabase-admin";
 
 /** A job as eval_listings stores it: what the model is told, and the hash of its description. */
@@ -56,12 +65,16 @@ async function main() {
       "dry-run": { type: "boolean" },
       list: { type: "boolean" },
       replace: { type: "boolean" },
+      prompt: { type: "string" },
+      split: { type: "string" },
+      limit: { type: "string" },
     },
   });
   const command = positionals[0];
-  if (command !== "sample" && command !== "export" && command !== "answers") {
+  if (command !== "sample" && command !== "export" && command !== "answers" && command !== "run") {
     throw new Error(
-      "Usage: npm run eval -- sample [--dry-run] [--list] [--replace]  |  npm run eval -- export  |  npm run eval -- answers",
+      "Usage: npm run eval -- sample [--dry-run] [--list] [--replace]  |  npm run eval -- export  |  " +
+        "npm run eval -- answers [--prompt v3]  |  npm run eval -- run --prompt v3 --split dev|test [--limit N] [--dry-run]",
     );
   }
 
@@ -72,7 +85,11 @@ async function main() {
     return;
   }
   if (command === "answers") {
-    await exportAnswers(db);
+    await exportAnswers(db, values.prompt ?? PROMPT_VERSION);
+    return;
+  }
+  if (command === "run") {
+    await evalRun(db, values);
     return;
   }
   const pool = await loadPool(db);
@@ -340,14 +357,56 @@ async function exportListings(db: SupabaseClient) {
   console.log(`Wrote ${rows.length} listings (dev ${dev}, test ${rows.length - dev}) to ${LISTINGS_FILE}. It's gitignored.`);
 }
 
+/**
+ * `npm run eval -- run`: reads the split's listings that have no answer
+ * yet with the prompt, then writes that prompt's answers file, so
+ * `python3 evals/score.py --prompt <version>` can run straight away.
+ */
+async function evalRun(db: SupabaseClient, values: { prompt?: string; split?: string; limit?: string; "dry-run"?: boolean }) {
+  if (!values.prompt) throw new Error("run needs --prompt, e.g. --prompt v3");
+  if (values.prompt === PROMPT_VERSION) {
+    // Rereading would spend requests, and mergeAnswers would put the new answers over production's.
+    throw new Error(`${PROMPT_VERSION} is production's prompt: its answers are stored already (npm run eval -- answers)`);
+  }
+  const problem = frozenProblem(values.prompt);
+  if (problem) throw new Error(problem);
+  if (values.split !== "dev" && values.split !== "test") throw new Error("run needs --split dev or --split test");
+  const limit = values.limit === undefined ? undefined : Number(values.limit);
+  if (limit !== undefined && !(Number.isInteger(limit) && limit > 0)) throw new Error("--limit takes a whole number above 0");
+  const options = { promptVersion: values.prompt, split: values.split as Split, limit, log: (line: string) => console.log(line) };
+
+  if (values["dry-run"]) {
+    const plan = await planEval(db, options);
+    console.log(
+      `${options.split} set: ${plan.todo.length} of ${plan.listings.length} listings to read with prompt ${options.promptVersion} ` +
+        `(${PROVIDER} ${MODEL}); ${plan.usedToday} requests used today, a run stops at ${plan.cap}.`,
+    );
+    console.log("Dry run: no requests, nothing written.");
+    return;
+  }
+  const summary = await runEval(db, options);
+  if (summary) {
+    const tokens = summary.usage.inputTokens + summary.usage.outputTokens + summary.usage.thinkingTokens;
+    console.log(
+      `Run ${summary.runId}: ${summary.jobsDone} read, ${summary.jobsFailed} failed, ${summary.jobsPostponed} postponed; ` +
+        `${summary.requests} requests, ${tokens} tokens, $${summary.costUsd.toFixed(4)} (paid tier: $${summary.listCostUsd.toFixed(4)})` +
+        (summary.stopReason ? `; stopped: ${summary.stopReason}. Run it again later to carry on.` : "."),
+    );
+  }
+  await exportAnswers(db, options.promptVersion);
+}
+
 /** Where `answers` writes the stored answers: one file per prompt version. Gitignored, like the listings. */
 const answersFile = (version: string) => `evals/data/answers-${version}.jsonl`;
 
 /**
- * Writes the current prompt and model's stored answers (lib/extract/config.ts)
- * for every eval listing to answersFile(PROMPT_VERSION), one JSON object per
- * line, sorted by job id. label.py --review compares them with the labels.
+ * Writes a prompt version's stored answers, with the model in
+ * lib/extract/config.ts, for every eval listing to answersFile(version),
+ * one JSON object per line, sorted by job id. label.py --review and
+ * score.py compare them with the labels.
  *
+ * An eval run's answer (eval_answers) comes first; production's
+ * (job_extractions) fills in the rest (lib/eval/run.ts, mergeAnswers).
  * Only answers read on the frozen text count: an answer whose
  * description_hash differs from the listing's read other text, so it's
  * left out and counted. A failed read keeps its row, with `error` set and
@@ -356,7 +415,7 @@ const answersFile = (version: string) => `evals/data/answers-${version}.jsonl`;
  * Kept apart from `export` on purpose: labelling is done before any answer
  * is on disk, so the labels stay blind (evals/claude-labelling.md).
  */
-async function exportAnswers(db: SupabaseClient) {
+async function exportAnswers(db: SupabaseClient, version: string) {
   const listings = await readAll<{ job_id: number; description_hash: string }>("reading eval_listings", (from, to) =>
     db.from("eval_listings").select("job_id, description_hash").order("job_id").range(from, to),
   );
@@ -376,26 +435,30 @@ async function exportAnswers(db: SupabaseClient) {
     grad_year_max: number | null;
     visa_sponsorship: string | null;
   };
-  const rows: Answer[] = [];
-  for (const piece of chunks([...frozen.keys()])) {
-    const { data, error } = await db
-      .from("job_extractions")
-      .select(
-        "job_id, description_hash, error, level, role_family, cities, languages_required, stack, grad_year_min, grad_year_max, visa_sponsorship",
-      )
-      .eq("prompt_version", PROMPT_VERSION)
-      .eq("provider", PROVIDER)
-      .eq("model", MODEL)
-      .in("job_id", piece);
-    throwIf(error, "reading job_extractions");
-    rows.push(...(data as Answer[]));
+  const columns =
+    "job_id, description_hash, error, level, role_family, cities, languages_required, stack, grad_year_min, grad_year_max, visa_sponsorship";
+  const stored: Record<"eval_answers" | "job_extractions", Answer[]> = { eval_answers: [], job_extractions: [] };
+  for (const table of ["eval_answers", "job_extractions"] as const) {
+    for (const piece of chunks([...frozen.keys()])) {
+      const { data, error } = await db
+        .from(table)
+        .select(columns)
+        .eq("prompt_version", version)
+        .eq("provider", PROVIDER)
+        .eq("model", MODEL)
+        .in("job_id", piece);
+      throwIf(error, `reading ${table}`);
+      stored[table].push(...(data as Answer[]));
+    }
   }
 
-  const kept = rows.filter((row) => row.description_hash === frozen.get(row.job_id)).sort((a, b) => a.job_id - b.job_id);
+  const { kept: picked, noAnswer, otherText } = mergeAnswers(frozen, stored.eval_answers, stored.job_extractions);
+  const kept = picked.map(({ row }) => row);
+  const fromEval = picked.filter(({ from }) => from === "eval").length;
   const lines = kept.map((row) =>
     JSON.stringify({
       job_id: row.job_id,
-      prompt_version: PROMPT_VERSION,
+      prompt_version: version,
       provider: PROVIDER,
       model: MODEL,
       error: row.error,
@@ -409,13 +472,14 @@ async function exportAnswers(db: SupabaseClient) {
       visa_sponsorship: row.visa_sponsorship,
     }),
   );
-  const file = answersFile(PROMPT_VERSION);
+  const file = answersFile(version);
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, `${lines.join("\n")}\n`, "utf8");
   const failed = kept.filter((row) => row.error !== null).length;
   console.log(
-    `Wrote ${kept.length} answers from ${PROVIDER} ${MODEL}, prompt ${PROMPT_VERSION} (${failed} failed reads), to ${file}. ` +
-      `Left out: ${frozen.size - rows.length} listings with no answer, ${rows.length - kept.length} read on other text. It's gitignored.`,
+    `Wrote ${kept.length} answers from ${PROVIDER} ${MODEL}, prompt ${version} (${failed} failed reads; ` +
+      `${fromEval} from eval runs, ${kept.length - fromEval} from production), to ${file}. ` +
+      `Left out: ${noAnswer} listings with no answer, ${otherText} read on other text. It's gitignored.`,
   );
 }
 

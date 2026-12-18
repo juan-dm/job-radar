@@ -33,7 +33,10 @@ import { createGeminiLlm } from "./llm-gemini";
 import { frozenProblem, loadPrompt } from "./prompts";
 import { DailyLimitReached, Limiter, OutOfTime, startOfProviderDay } from "./rate-limit";
 
-type StopReason = "daily_limit" | "rate_limit" | "time_limit";
+export type StopReason = "daily_limit" | "rate_limit" | "time_limit";
+
+/** Who started a run: the schedule, `npm run extract`, or `npm run eval -- run` (lib/eval/run.ts). */
+export type RunTrigger = "schedule" | "manual" | "eval";
 
 export type ExtractOptions = {
   trigger: "schedule" | "manual";
@@ -82,13 +85,31 @@ const LISTINGS_PER_QUERY = 50;
 const RUN_ALIVE_MS = 6 * 60_000;
 
 /** The model named in config.ts, with its API key. The key is read here and never printed. */
-function createLlm(): Llm {
+export function createLlm(): Llm {
   switch (PROVIDER) {
     case "gemini":
       return createGeminiLlm({ apiKey: requireEnv("GEMINI_API_KEY"), model: MODEL, thinkingLevel: THINKING_LEVEL });
     default:
       throw new Error(`unknown provider "${PROVIDER}" in lib/extract/config.ts`);
   }
+}
+
+/**
+ * The model, with every reply's tokens added up, including tries that
+ * later fail: `usage()` is the run's total so far.
+ */
+export function createCountingLlm(): { llm: Llm; usage: () => Usage } {
+  let total = NO_USAGE;
+  const model = createLlm();
+  const llm: Llm = {
+    ...model,
+    async generateJson(request, call) {
+      const reply = await model.generateJson(request, call);
+      total = addUsage(total, reply.usage);
+      return reply;
+    },
+  };
+  return { llm, usage: () => total };
 }
 
 /**
@@ -110,17 +131,7 @@ export async function runExtraction(db: SupabaseClient, options: ExtractOptions)
     return null;
   }
 
-  // Every reply's tokens count towards the run, including tries that later fail.
-  let usage = NO_USAGE;
-  const model = createLlm();
-  const llm: Llm = {
-    ...model,
-    async generateJson(request, call) {
-      const reply = await model.generateJson(request, call);
-      usage = addUsage(usage, reply.usage);
-      return reply;
-    },
-  };
+  const { llm, usage } = createCountingLlm();
 
   // The screen has no time limit of its own, but its time counts towards hardLimitMs. It grows with the jobs table.
   const screenStarted = Date.now();
@@ -160,9 +171,9 @@ export async function runExtraction(db: SupabaseClient, options: ExtractOptions)
   };
   const update = () => {
     summary.requests = limiter.requests;
-    summary.usage = usage;
-    summary.costUsd = costUsd(usage, PRICES, FREE_TIER);
-    summary.listCostUsd = listCostUsd(usage, PRICES);
+    summary.usage = usage();
+    summary.costUsd = costUsd(summary.usage, PRICES, FREE_TIER);
+    summary.listCostUsd = listCostUsd(summary.usage, PRICES);
   };
   const stopStarting = started + (options.budgetMs ?? Infinity);
 
@@ -264,7 +275,7 @@ async function loadListings(db: SupabaseClient, ids: number[]): Promise<Map<numb
 }
 
 /** A failed answer still overwrites every field, so an older answer for the job can't linger next to the error. */
-const NO_FIELDS = {
+export const NO_FIELDS = {
   level: null,
   role_family: null,
   cities: [],
@@ -317,8 +328,8 @@ async function saveExtraction(
   throwIf(error, `saving the extraction for job ${jobId}`);
 }
 
-/** Requests to this provider and model since `since`, from earlier runs' logs. */
-async function requestsSince(db: SupabaseClient, since: Date): Promise<number> {
+/** Requests to this provider and model since `since`, from earlier runs' logs (eval runs included). */
+export async function requestsSince(db: SupabaseClient, since: Date): Promise<number> {
   const { data, error } = await db
     .from("extraction_runs")
     .select("requests")
@@ -330,7 +341,7 @@ async function requestsSince(db: SupabaseClient, since: Date): Promise<number> {
 }
 
 /** The newest run that hasn't finished and wrote its counts in the last RUN_ALIVE_MS, if any. */
-async function runGoing(db: SupabaseClient): Promise<{ id: number; trigger: string } | null> {
+export async function runGoing(db: SupabaseClient): Promise<{ id: number; trigger: string } | null> {
   const { data, error } = await db
     .from("extraction_runs")
     .select("id, trigger")
@@ -343,14 +354,15 @@ async function runGoing(db: SupabaseClient): Promise<{ id: number; trigger: stri
 }
 
 /** Logs the run's start. Null if this execution ID is already logged: the scheduler delivered the run twice. */
-async function startRun(
+export async function startRun(
   db: SupabaseClient,
-  trigger: ExtractOptions["trigger"],
+  trigger: RunTrigger,
   executionId: string | null,
+  promptVersion: string = PROMPT_VERSION,
 ): Promise<number | null> {
   const { data, error } = await db
     .from("extraction_runs")
-    .insert({ trigger, execution_id: executionId, provider: PROVIDER, model: MODEL, prompt_version: PROMPT_VERSION })
+    .insert({ trigger, execution_id: executionId, provider: PROVIDER, model: MODEL, prompt_version: promptVersion })
     .select("id")
     .single();
   // 23505 is Postgres's "unique violation": execution_id is unique.
@@ -365,7 +377,7 @@ async function startRun(
  * starts meanwhile counts them towards the daily limit and sees this one
  * is still going (updated_at).
  */
-async function updateRun(db: SupabaseClient, summary: ExtractSummary, error: string | null, finished = false) {
+export async function updateRun(db: SupabaseClient, summary: ExtractSummary, error: string | null, finished = false) {
   const { error: writeError } = await db
     .from("extraction_runs")
     .update({
@@ -387,7 +399,7 @@ async function updateRun(db: SupabaseClient, summary: ExtractSummary, error: str
 }
 
 /** An error as one short line. */
-function shortMessage(err: unknown): string {
+export function shortMessage(err: unknown): string {
   const message = err instanceof Error ? err.message : String(err);
   return message.length > 300 ? `${message.slice(0, 300)}…` : message;
 }
