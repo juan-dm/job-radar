@@ -430,3 +430,20 @@ One entry per significant decision: what was decided, the options considered, an
   - **Counts:** 325 is the number of jobs in our countries with a v2 answer, each counted once (an earlier 339 counted jobs in two countries twice).
   - **For commit 3:** cities are free text, so the scorer normalises them (case, accents, "München" = "Munich") before comparing; stack names likewise (Salesforce = SFDC).
   - **Safety:** listing text has control characters removed before it's printed, so a listing can't send codes to the terminal.
+
+### 2026-12-18: Evals: Claude labels, checked by hand where Claude and v2 disagree
+- **Decision:** the dev set's 50 labels are made by Claude, not by hand. Five fresh Claude Code subagents (Opus 5.5), 10 listings each, got only the labelling guide and their listings' text (`evals/claude-labelling.md` is their exact brief). Each label records `labeller: "claude"`. Juan then checks by hand, with `python3 evals/label.py --review`, every field where Claude's label and prompt v2's stored answer disagree, and the 7 fields of job 6014, where v2 has no answer. Each choice is saved with `labeller: "juan"`. A spot check of 20 fields where the two agree measures what this misses.
+- **Options considered:**
+  - Hand-label all 174 (about 7 hours; the plan until 18 Dec). Too slow for a first baseline, and it repeats in Aug–Sep 2027 for the 250.
+  - Claude labels with no check. Fast, but the score would only say how often Gemini agrees with Claude.
+  - Claude labels, checked by hand where the two models disagree. Chosen: Juan's time goes where a label is in doubt.
+- **Why, and how it stays honest:**
+  - **Blind:** the subagents never saw v2's answers. They ran before `npm run eval -- answers` put any answer on disk, they were fresh agents rather than forks of a session that had seen some, and their brief allowed only the guide and their batch file.
+  - **Different models:** Claude (Anthropic) labels, Gemini (Google) is scored, so they don't share one model's habits. They can still make the same mistake.
+  - **The review is blind too:** the two answers are shown as options 1 and 2, in a fixed random order per field. Which one was Claude's is shown only after the pick, so Juan doesn't lean towards either.
+  - **Stack in the review:** prompt v2 put office tools, social networks and categories (Excel, LinkedIn, "CRM") in the stack, and the guide leaves them out. The review takes those items out of both sides before comparing, so it shows only real doubts (`NOT_STACK` in `evals/compare.py`). The scores keep them: there they count against v2.
+  - **Spot check:** 20 fields where Claude and v2 agree, spread over the 7 fields, picked in a fixed random order. Juan labels each one blind, then sees the shared answer. The number of shared mistakes found, out of 20, goes in the README.
+- **Limits, for the README:**
+  - **Mistakes both models share aren't caught**, except in the 20 spot-checked fields. The README says the labels are Claude-made and checked by hand where the models disagree, and gives the spot-check result.
+  - The labels are only as good as the guide. Rules the guide gets wrong, both the labels and the review follow.
+  - The scores measure agreement with these labels. They are a fair comparison between prompts and models, and a rougher measure of plain accuracy.
