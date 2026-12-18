@@ -157,6 +157,26 @@ class ReviewPlan(unittest.TestCase):
         self.assertEqual(plan["agreed"], 6)  # job 1's other fields; job 4 is Juan's own label
         self.assertEqual(len(plan["spot"]), 6)
 
+    def test_each_split_has_its_own_plan_and_spot_check(self):
+        dev = {job: claude_label(job) for job in range(1, 6)}
+        answers = {job: answer_like(dev[job]) for job in dev}
+        answers[1]["level"] = "junior"
+        before = label.review_plan(dev, answers, "dev")
+        test = {job: claude_label(job, split="test") for job in range(6, 12)}
+        answers |= {job: answer_like(test[job]) for job in test}
+        answers[6]["role_family"] = "data"
+        both = dev | test
+        self.assertEqual(label.review_plan(both, answers, "dev"), before)  # test labels change nothing in dev
+        test_plan = label.review_plan(both, answers, "test")
+        self.assertEqual(test_plan["choose"], [(6, "role_family")])
+        self.assertEqual(len(test_plan["spot"]), label.SPOT_CHECK_SIZE)
+        self.assertTrue(all(job in test for job, _ in test_plan["spot"]))
+        whole = label.review_plan(both, answers)
+        self.assertEqual(whole["choose"], before["choose"] + test_plan["choose"])
+        self.assertEqual(whole["spot"], before["spot"] + test_plan["spot"])
+        self.assertEqual(whole["agreed"], before["agreed"] + test_plan["agreed"])
+        self.assertEqual(label.splits_of(both), ["dev", "test"])
+
     def test_plan_uses_claudes_original_values_after_a_review(self):
         labels = {1: claude_label(1)}
         answers = {1: answer_like(labels[1], level="junior")}

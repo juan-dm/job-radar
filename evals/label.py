@@ -5,7 +5,8 @@ Run from the repo root:
     python3 evals/label.py --split dev        only the dev set
     python3 evals/label.py --job 6014         label one listing (again)
     python3 evals/label.py --review           check Claude's labels where they disagree with v2
-    python3 evals/label.py --review --summary counts and progress, asks nothing
+    python3 evals/label.py --review --split test   the same, test set only
+    python3 evals/label.py --review --summary counts and progress per set, asks nothing
     python3 evals/label.py --review --list    every disagreement with both answers (after the review)
 
 Reads evals/data/listings.jsonl, written by `npm run eval -- export`
@@ -17,7 +18,8 @@ without saying whose is whose until you pick. The rules for each field:
 evals/labelling-guide.md. Why Claude labels and Juan reviews:
 docs/decisions.md, "Evals: Claude labels, checked by hand where Claude and
 v2 disagree". On the dev set a second Claude pass answered the review
-questions instead, and Juan checked 10 (evals/claude-review.md).
+questions instead, and Juan checked 10 (evals/claude-review.md). On the
+test set the second pass answered them all, with no hand check.
 
 Standard library only, so it runs with any Python 3.10 or later, on the
 Mac or the PC, without installing anything.
@@ -480,27 +482,37 @@ def show(field: str, field_value_) -> str:
     return str(field_value_)
 
 
-def review_plan(labels: dict[int, dict], answers: dict[int, dict]) -> dict:
+def splits_of(labels: dict[int, dict]) -> list[str]:
+    """The splits that have labels, dev before test."""
+    return sorted({label.get("split") or "?" for label in labels.values()})
+
+
+def review_plan(labels: dict[int, dict], answers: dict[int, dict], split: str | None = None) -> dict:
     """What --review asks, as (job_id, field) pairs: choose, blind and spot (see above), and
     `agreed`, how many fields agree. Built from Claude's original values, so it doesn't
-    change as the review goes on. Stacks are compared with compare.for_review."""
-    choose: list[tuple[int, str]] = []
-    blind: list[tuple[int, str]] = []
-    agreed: list[tuple[int, str]] = []
-    for job_id in sorted(labels):
-        label = labels[job_id]
-        if label.get("labeller") != "claude":
-            continue
-        answer = answers.get(job_id)
-        for field in FIELDS:
-            if not has_answer(answer):
-                blind.append((job_id, field))
-            elif same(field, for_review(field, claude_value(label, field)), for_review(field, field_value(answer, field))):
-                agreed.append((job_id, field))
-            else:
-                choose.append((job_id, field))
-    spot = pick_spread(agreed, SPOT_CHECK_SIZE, seed="spot-check")
-    return {"choose": choose, "blind": blind, "spot": spot, "agreed": len(agreed)}
+    change as the review goes on. Stacks are compared with compare.for_review.
+
+    Each split gets its own spot check of SPOT_CHECK_SIZE fields, drawn from that split's
+    agreed fields only, so labelling the test set leaves the dev set's questions as they
+    were. split: that split's questions only; None: every split's, dev first."""
+    plan: dict = {"choose": [], "blind": [], "spot": [], "agreed": 0}
+    for one_split in [split] if split else splits_of(labels):
+        agreed: list[tuple[int, str]] = []
+        for job_id in sorted(labels):
+            label = labels[job_id]
+            if label.get("labeller") != "claude" or (label.get("split") or "?") != one_split:
+                continue
+            answer = answers.get(job_id)
+            for field in FIELDS:
+                if not has_answer(answer):
+                    plan["blind"].append((job_id, field))
+                elif same(field, for_review(field, claude_value(label, field)), for_review(field, field_value(answer, field))):
+                    agreed.append((job_id, field))
+                else:
+                    plan["choose"].append((job_id, field))
+        plan["spot"] += pick_spread(agreed, SPOT_CHECK_SIZE, seed="spot-check")
+        plan["agreed"] += len(agreed)
+    return plan
 
 
 def is_done(label: dict, field: str, kind: str) -> bool:
@@ -660,13 +672,14 @@ def spot_mistakes(labels: dict[int, dict], plan: dict) -> tuple[int, list[tuple[
     return len(done), mistakes
 
 
-def summary(listings: dict[int, dict], labels: dict[int, dict], answers: dict[int, dict], with_values: bool) -> str:
-    """The plan and progress, as text. with_values shows both answers for each disagreement,
-    and whose each is: look at it only after the review, or it stops being blind."""
-    plan = review_plan(labels, answers)
-    claude = sum(1 for label in labels.values() if label.get("labeller") == "claude")
+def summary(listings: dict[int, dict], labels: dict[int, dict], answers: dict[int, dict], with_values: bool,
+            split: str) -> str:
+    """One split's plan and progress, as text. with_values shows both answers for each
+    disagreement, and whose each is: look at it only after the review, or it stops being blind."""
+    plan = review_plan(labels, answers, split)
+    claude = sum(1 for label in labels.values() if label.get("labeller") == "claude" and (label.get("split") or "?") == split)
     lines = [
-        f"Claude's labels: {claude}. Checked against prompt {REVIEW_AGAINST}'s answers ({ANSWERS.name}); "
+        f"{split.capitalize()} set. Claude's labels: {claude}. Checked against prompt {REVIEW_AGAINST}'s answers ({ANSWERS.name}); "
         "stacks compared without the guide's \"doesn't count\" items.",
         "",
         f"Disagreements: {len(plan['choose'])} fields in {len({job for job, _ in plan['choose']})} listings.",
@@ -708,9 +721,10 @@ def summary(listings: dict[int, dict], labels: dict[int, dict], answers: dict[in
     return "\n".join(lines)
 
 
-def run_review(listings: list[dict], labels: dict[int, dict], answers: dict[int, dict], colour: bool) -> int:
-    """Asks every open review question, listing by listing, saving after each answer."""
-    plan = review_plan(labels, answers)
+def run_review(listings: list[dict], labels: dict[int, dict], answers: dict[int, dict], colour: bool,
+               split: str | None = None) -> int:
+    """Asks every open review question (in one split, or all), listing by listing, saving after each answer."""
+    plan = review_plan(labels, answers, split)
     pending: dict[int, list[tuple[str, str]]] = {}
     total = len(plan["choose"]) + len(plan["blind"]) + len(plan["spot"])
     done = 0
@@ -749,7 +763,7 @@ def run_review(listings: list[dict], labels: dict[int, dict], answers: dict[int,
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Label the eval listings, or review Claude's labels. Rules: evals/labelling-guide.md")
-    parser.add_argument("--split", choices=["dev", "test"], help="label only this set")
+    parser.add_argument("--split", choices=["dev", "test"], help="label, or with --review check, only this set")
     parser.add_argument("--job", type=int, help="label this listing, even if it has a label already")
     parser.add_argument("--review", action="store_true", help=f"check Claude's labels where they disagree with {REVIEW_AGAINST}")
     parser.add_argument("--summary", action="store_true", help="with --review: counts and progress, asks nothing")
@@ -757,8 +771,8 @@ def main() -> int:
     args = parser.parse_args()
     if (args.summary or args.list) and not args.review:
         parser.error("--summary and --list go with --review")
-    if args.review and (args.job is not None or args.split):
-        parser.error("--review covers every Claude label; it doesn't take --job or --split")
+    if args.review and args.job is not None:
+        parser.error("--review goes by set (--split), not by job")
 
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # Windows consoles default to another encoding
@@ -783,9 +797,11 @@ def main() -> int:
         answers = {answer["job_id"]: answer for answer in load_jsonl(ANSWERS)}
         labels = {job_id: label for job_id, label in labels.items() if job_id not in stray}
         if args.summary or args.list:
-            print(summary({listing["job_id"]: listing for listing in listings}, labels, answers, with_values=args.list))
+            by_id = {listing["job_id"]: listing for listing in listings}
+            splits = [args.split] if args.split else splits_of(labels)
+            print("\n\n".join(summary(by_id, labels, answers, args.list, split) for split in splits))
             return 0
-        return run_review(listings, labels, answers, colour)
+        return run_review(listings, labels, answers, colour, args.split)
 
     if args.job is not None:
         queue = [listing for listing in listings if listing["job_id"] == args.job]
