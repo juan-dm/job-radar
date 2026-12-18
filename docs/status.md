@@ -2,8 +2,8 @@
 
 Source of truth for where the build is. Updated by `/wrap-up` at the end of every session.
 
-**Last updated:** 17 Dec 2026
-**Current step:** 3 (crawler, being watched to 20 Dec) and 4 (AI extraction) alongside: 4a, 4b and 4c are built and live. Next: check that the 09:30 CET scheduled run on 18 Dec read the jobs still waiting, then step 5 (evals). Step 2 is done for now: 188 companies, 159 with verified boards. The next growth is in Aug–Sep 2027, when internships are posted. Step 1 is done.
+**Last updated:** 18 Dec 2026
+**Current step:** 5 (evals), with step 3 (crawler) still watched to 20 Dec. Step 4 (AI extraction) is done (18 Dec), with one known gap: job 6014 (below). Step 2 is done for now: 188 companies, 159 with verified boards. The next growth is in Aug–Sep 2027, when internships are posted. Step 1 is done.
 
 ## Done
 - Step 1, 20–21 Nov:
@@ -117,20 +117,19 @@ Source of truth for where the build is. Updated by `/wrap-up` at the end of ever
   - The scraped Amazon titles were deleted from the scratch folder.
   - Local setup: this Mac's shell defaulted to Node 20, so `npm run extract` failed until it ran on Node 24. Fix: `nvm alias default 24`.
 
-## Next action
-1. Step 4, first thing on 18 Dec, after about 09:50 CET: **check the 09:30 CET run read the 40 jobs** (37 left after the 17 Dec test run; the dry run showed 46 waiting at 20:35 CET, new jobs from the evening crawl included).
-   1. `/back-to-work`: `last_scheduled_extraction` around 08:30–08:45 UTC, `failed_extraction_runs_24h` 0, and "To read" near 0 (plus any new jobs from the morning's crawls).
-   2. In `extraction_runs`: the 09:30 run's `jobs_done`, `requests`, `stop_reason` (null if it finished, `time_limit` if more than about 60 requests were needed), and the night runs' `daily_limit` stops.
-   3. Look at the 12 Personio jobs read again now that they have text: work mode, languages and stack should no longer all be "not stated".
-   4. Ideas for a prompt v3, collected, not urgent: accept a full date as start date (job 6014); capture "must be enrolled" in its own field if the "can I apply?" filter needs it.
+- 18 Dec, step 4 done:
+  - The 09:30 CET scheduled extraction (run 9, started 09:39) read 39 jobs in 4 min and stopped on `time_limit`. 37 of them were first seen before the 17 Dec test run: exactly the 37 waiting. The 12:30 run read 14 new jobs and the 15:30 run 4, both finishing. 0 failed. The night runs (21:30–06:30) each used 1 request and stopped on `daily_limit`, as expected.
+  - Personio re-reads: the 15 older Personio-board jobs read in runs 4 and 9 (the 12 first read from the title alone among them) now have text (3,054–6,992 characters). Work mode filled 13 of 15 (One Data and LANCH `not_stated`, which looks right), languages 15 of 15, cities 15 of 15, stack 11 of 15.
+  - Stack needs a definition (prompt v3 and the labelling guide): it picks up tools that aren't tech (LinkedIn, Excel, CRM, Google Workspace) and the same tool under two names (SFDC, Salesforce).
+  - "To read" 0; 325 jobs in our countries have a v2 answer and 1 has an error row.
+  - Step 4's "Done when" is met apart from job 6014, so step 4 is called done.
 
-   Step 4 is done when every job that passes the screen has each field filled or marked "not stated", with 4c keeping it that way daily.
-2. Step 5 (evals), once step 4 is done: **plan first, no code until Juan's OK.**
-   - Which 250 listings to hand-label (50 per country, mixed languages) and how to pick them.
-   - Where the labels live and in what format.
-   - What the Python scoring script in `evals/` reports per field.
-   - Target from the build plan: ≥90% on level and role family **[Estimate]**.
-3. Step 3:
+## Known gaps
+- **Job 6014** (Deliveroo, Graduate Product Designer 2027, London): open, and still an error row from 17 Dec. The model wrote the start date as a full date twice, which the schema refuses. Fix in prompt v3 (accept a full date, keep the month), the first change the step 5 evals measure.
+
+## Next action
+1. Step 5 (evals), plan agreed 18 Dec (decisions.md, "Evals"): about 200 listings now (all GB, ES and NL; 50 DE with 25 in German; 50 FR with all 20 in French), 250 in Aug–Sep 2027. Dev 50 / test 150. Text frozen in Supabase `eval_listings`; labels and results in git. Commits: 1 migration + sample, 2 labelling guide + `label.py`, 3 `score.py` (v2 baseline on dev), 4 `eval run`, 5 README table, then prompt v3, then the GitHub Action (dev set on a prompt change).
+2. Step 3:
    1. **Watch 3 days of runs** (to 20 Dec) with `/back-to-work`'s crawl-health check: `last_scheduled_run` under 1 hour old, and `failed_runs_24h` and `boards_not_read_26h` at 0. Step 3 is done when the crawl runs daily without you and closed jobs disappear within 24 h.
    2. After the Personio boards' next scheduled crawl (around 13:00 UTC on 18 Dec, the first with the page reader on Vercel), check `boards_failed` stayed 0.
    3. The 8 boards new to the crawler: check the first scheduled run that reads them.
@@ -140,7 +139,7 @@ Source of truth for where the build is. Updated by `/wrap-up` at the end of ever
       - "To read" grows by a few jobs (Mistral's 4 Paris internships among them).
 
    Also in step 3, while the runs are watched: `check-boards` reuses the crawler's readers.
-4. Aug–Sep 2027, when internships are posted:
+3. Aug–Sep 2027, when internships are posted:
    - Re-check Workday: decisions.md lists the three checks to do before building a reader.
    - Grow the company list again. Batch 3b (UK) sources: Octopus Ventures (179 companies), MMC (82), JamJar (67), Accel. The batch 3 scripts are in `private/batch3-scripts/`.
    - Two [Check]s by hand: Booking.com's public jobs system (open any job's Apply link) and Bloomberg's Avature site.
