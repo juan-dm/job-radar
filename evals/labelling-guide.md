@@ -99,7 +99,7 @@ The language the job description is mainly written in. `label.py` suggests its g
 
 ## Label-only fields (not scored)
 
-Each label also records `listing_language`, `note`, `seconds` (time spent), `labelled_at`, `guide_version` and `split`. They help read the scores (by language, by doubt) and time the labelling; the model has no field to compare them with.
+Each label also records `listing_language`, `note`, `labeller` (`juan` or `claude`), `seconds` (time spent; empty for Claude's labels), `labelled_at`, `guide_version` and `split`. They help read the scores (by language, by doubt) and time the labelling; the model has no field to compare them with.
 
 ## Where this guide goes beyond prompt v2
 

@@ -340,6 +340,7 @@ def label_listing(listing: dict, progress: str, colour: bool) -> dict | None:
         "visa_sponsorship": visa,
         "listing_language": language,
         "note": note,
+        "labeller": "juan",
         "guide_version": GUIDE_VERSION,
         "seconds": seconds,
         "labelled_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
