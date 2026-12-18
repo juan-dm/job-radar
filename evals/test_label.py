@@ -166,6 +166,14 @@ class ReviewPlan(unittest.TestCase):
         self.assertTrue(label.is_done(labels[1], "level", "choose"))
 
 
+class GuideRecheck(unittest.TestCase):
+    def test_plan_ignores_a_value_changed_by_a_guide_recheck(self):
+        labels = {1: claude_label(1, stack=["Cloudflare"], recheck={"stack": {"claude": ["Python"]}})}
+        answers = {1: answer_like(claude_label(1))}
+        self.assertEqual(label.claude_value(labels[1], "stack"), ["Python"])
+        self.assertNotIn((1, "stack"), label.review_plan(labels, answers)["choose"])
+
+
 class Recording(unittest.TestCase):
     def test_choice_keeps_claudes_value_and_who_picked(self):
         entry = claude_label(1)

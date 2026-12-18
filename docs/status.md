@@ -134,6 +134,7 @@ Source of truth for where the build is. Updated by `/wrap-up` at the end of ever
   - Juan answered 10 by hand in `--review`, then switched plans: a second blind Claude subagent answered all 54 as the tool would have asked (`evals/claude-review.md`). Its answers stand for the 44 Juan hadn't done (`labeller: "claude-review"`); a separate Claude chat checked the hardest 10 of those (`claude-chat`) and changed 1 (job 5428's languages → `en`).
   - Result: Claude's label won 25 of the 27 disagreements, v2's answer 2. Spot check: 0 shared mistakes in 20, found by the second Claude pass, which can share Claude's mistakes.
   - `label.py` records who answered each question (`labeller`, reason, confidence; `record_check` for checks), and `--review --summary` counts them. Job 6014's stack fixed to `Claude Code` (Juan's typo).
+  - Labelling guide v2 (Juan's call): nice-to-haves count in the stack; cities from both the `Location:` line and the text. All 50 dev labels re-checked: 1 changed (job 1658 gains `Cloudflare`).
 
 ## Known gaps
 - **Job 6014** (Deliveroo, Graduate Product Designer 2027, London): open, and still an error row from 17 Dec. The model wrote the start date as a full date twice, which the schema refuses. Fix in prompt v3 (accept a full date, keep the month), the first change the step 5 evals measure.

@@ -469,3 +469,14 @@ One entry per significant decision: what was decided, the options considered, an
   - **Its 23-of-25 lean towards Claude's labels can be read two ways:** the labels may be better (all 11 stack disagreements were real items, with the guide's "doesn't count" items already left out), or the two passes may share the same habits. The 10 hand answers are too few to tell: Juan's two picks went one each way.
   - **Mistakes both models share aren't caught**, except by the spot check, and that check was done by Claude.
 
+### 2026-12-19: Evals: labelling guide v2 (nice-to-haves in the stack; cities from both places)
+- **Decision (Juan's call):** two rules added to `evals/labelling-guide.md`, now version 2, both marked **[beyond v2]** for prompt v3:
+  - **Stack:** nice-to-haves count as well as requirements ("a plus", "bonus points", "would be great"). Languages stay the other way: a nice-to-have language isn't required.
+  - **Cities:** from both the `Location:` line and the text about the job, even when they name different places ("Location: Paris" with "Lieu de travail : Levallois-Perret" → both).
+- **Options considered:** decide each case as it comes (the review's two hardest stack and cities calls, Mistral AI's simulation solvers and Doctolib's Levallois-Perret, both turned on these rules), or write the rules down. Written down: consistency across listings, and prompt v3 can say the same.
+- **Re-check of the 50 dev labels** (the guide says labels made under an old rule are checked again). It was done by the main Claude session with a keyword scan, not blind: that session had seen v2's answers. The rules are mechanical, though: "is this technology named as a nice-to-have?"
+  - **Cities:** no label changed. Every city on a `Location:` line was already in its label, and the texts' workplaces (Levallois-Perret, Boulogne-Billancourt) were already included.
+  - **Stack:** 1 label changed. Job 1658 (Cloudflare) gained `Cloudflare`, from "personal projects using Cloudflare products" under Bonus Points. TCP/IP, HTTP and DNS stay out: the listing names them as networking concepts, not as tools the job uses.
+  - The other labels already counted nice-to-haves (Braze, HubSpot and Salesforce at job 5722; GitLab CI, CMake and Ansible at job 10322). The two listings tied to the hard calls, Atolls UK (Google Analytics, Search Console) and KoRo (Boulogne-Billancourt), already followed the rules after the review.
+  - The change is kept in the label under `recheck` (labeller `claude-recheck`, Claude's value, the reason), so `--review` still builds its questions from Claude's first values. Every dev label now records `guide_version: 2`.
+

@@ -1,6 +1,8 @@
 # Labelling guide
 
-**Guide version 1** (18 Dec 2026). Every label records the guide version it followed. If a rule changes, the version goes up, and the labels made under the old rule are checked again.
+**Guide version 2** (19 Dec 2026). Every label records the guide version it followed. If a rule changes, the version goes up, and the labels made under the old rule are checked again.
+
+Version 2 changed two rules: nice-to-haves count in the stack, and cities come from both the `Location:` line and the text. All 50 dev labels were checked again against them (docs/decisions.md, "Evals: labelling guide v2").
 
 These labels are the "right answers" the AI extraction is scored against (build plan step 5). A score is only as good as the labels, so consistency matters more than speed: the same listing should get the same label whoever labels it, on any day.
 
@@ -68,7 +70,7 @@ Edge cases:
 ### Cities
 The cities where this job is based, in their usual English form: "Munich", "Cologne", "The Hague", "Seville". Comma-separated in `label.py`; empty if none is given.
 
-- Take them from the `Location:` line and from what the text says about this job. Cities outside our five countries count too (Dublin, Belgrade).
+- Take them from the `Location:` line **and** from what the text says about this job, both, even when they name different places: "Location: Paris" with "Lieu de travail : Levallois-Perret" → `Paris, Levallois-Perret`. **[beyond v2]** Cities outside our five countries count too (Dublin, Belgrade).
 - Not a city: "Remote", a country or region alone ("Spain", "DACH", "EMEA") → leave them out. A fully remote job with no city → empty.
 - Offices the company has elsewhere ("we have offices in London, Paris and Berlin") don't count unless the job can be done from them.
 
@@ -81,6 +83,8 @@ Languages the candidate must speak, as two-letter codes: `en`, `de`, `fr`, `es`,
 
 ### Stack
 Named technologies the job uses or asks for, in their usual names. Comma-separated, most important first; no limit.
+
+- **Required or nice-to-have, both count** ("a plus", "bonus points", "would be great", "von Vorteil"). Unlike languages, where a nice-to-have doesn't count. **[beyond v2]**
 
 - **Counts:** programming languages (Python, TypeScript, SQL), frameworks and libraries (React, PyTorch), databases (PostgreSQL), cloud and infrastructure (AWS, Kubernetes, Terraform), data and ML tools (Databricks, Snowflake, dbt), and named software for the job's own work (Salesforce, HubSpot, SAP, Figma, Jira, Tableau, Outreach).
 - **Doesn't count:**
@@ -126,6 +130,8 @@ Every rule marked **[beyond v2]** above, in one place. When the scores show v2 m
 6. Role family: two families in one role → the day-to-day one, or the more technical if even.
 7. Role family: implementation specialists and value engineers split by whether they build or configure the product for clients.
 8. Stack: named technologies and job software only (office and chat tools, social networks and categories left out), in their usual names.
+9. Stack: nice-to-haves count as well as requirements (guide v2).
+10. Cities: from both the `Location:` line and the text, even when they differ (guide v2).
 
 Prompt v3 states each of these, so from v3 on, guide and prompt agree.
 

@@ -38,7 +38,7 @@ from pathlib import Path
 from compare import FIELDS, for_review, has_answer, pick_spread, same, stable_order
 from compare import value as field_value
 
-GUIDE_VERSION = 1
+GUIDE_VERSION = 2
 
 HERE = Path(__file__).resolve().parent
 LISTINGS = HERE / "data" / "listings.jsonl"
@@ -461,8 +461,8 @@ def set_value(label: dict, field: str, new_value) -> None:
 
 
 def claude_value(label: dict, field: str):
-    """Claude's value for a field, as labelled, before any review changed it."""
-    for kind in ("review", "spot_check"):
+    """Claude's value for a field, as labelled, before any review or guide re-check changed it."""
+    for kind in ("review", "spot_check", "recheck"):
         entry = label.get(kind, {}).get(field)
         if entry is not None:
             original = entry["claude"]
