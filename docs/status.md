@@ -135,12 +135,13 @@ Source of truth for where the build is. Updated by `/wrap-up` at the end of ever
   - Result: Claude's label won 25 of the 27 disagreements, v2's answer 2. Spot check: 0 shared mistakes in 20, found by the second Claude pass, which can share Claude's mistakes.
   - `label.py` records who answered each question (`labeller`, reason, confidence; `record_check` for checks), and `--review --summary` counts them. Job 6014's stack fixed to `Claude Code` (Juan's typo).
   - Labelling guide v2 (Juan's call): nice-to-haves count in the stack; cities from both the `Location:` line and the text. All 50 dev labels re-checked: 1 changed (job 1658 gains `Cloudflare`).
+- 19 Dec, commit 3: `python3 evals/score.py` (decisions.md, "Evals: scoring rules, and the v2 baseline on dev"). **v2 on dev (50):** level 96%, role family 92% (target 90%: met), cities 90%, languages 92%, stack 60% (precision 86%, recall 74%), grad years 96%, visa 94%. Every miss in `evals/results/v2-dev.md`. 7 of the 20 stack misses are only Excel/Sheets/Notion/LinkedIn.
 
 ## Known gaps
 - **Job 6014** (Deliveroo, Graduate Product Designer 2027, London): open, and still an error row from 17 Dec. The model wrote the start date as a full date twice, which the schema refuses. Fix in prompt v3 (accept a full date, keep the month), the first change the step 5 evals measure.
 
 ## Next action
-1. **Commit 3, `score.py`** (v2 baseline on dev), plan agreed 19 Dec: per-field accuracy over the 50 with `compare.same` (stack not filtered; job 6014 wrong on all 7 fields), item-level precision and recall for cities, languages and stack, each field split by listing language, written to `evals/results/v2-dev.md` with every miss.
+1. **Commit 4, `npm run eval -- run`:** run a prompt on the eval listings' frozen text (trigger `eval` in `extraction_runs`, stop at 350 requests used that day) and write its answers for `score.py`. First use: prompt v3 on dev (job 6014's date, the stack definition, the guide's [beyond v2] rules), then commit 5, the README table.
 2. Step 5 (evals), plan agreed 18 Dec (decisions.md, "Evals"): 174 listings frozen in `eval_listings` (at most 5 per company in a country; GB 28, ES 25, NL 21, DE 50 with 25 in German, FR 50 with 17 in French), 250 in Aug–Sep 2027. Dev 50 / test 124. Label fields: level, role family, cities, languages, stack, plus grad year and visa as quick fields; deadline dropped (v2 found one in 2 of 325 jobs and none of the 174). Labels and results in git. Commits: 1 migration + sample, 2 labelling guide + `label.py`, 3 `score.py` (v2 baseline on dev), 4 `eval run`, 5 README table, then prompt v3, then the GitHub Action (dev set on a prompt change).
 3. Step 3:
    1. **Watch 3 days of runs** (to 20 Dec) with `/back-to-work`'s crawl-health check: `last_scheduled_run` under 1 hour old, and `failed_runs_24h` and `boards_not_read_26h` at 0. Step 3 is done when the crawl runs daily without you and closed jobs disappear within 24 h.

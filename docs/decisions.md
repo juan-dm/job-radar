@@ -480,3 +480,25 @@ One entry per significant decision: what was decided, the options considered, an
   - The other labels already counted nice-to-haves (Braze, HubSpot and Salesforce at job 5722; GitLab CI, CMake and Ansible at job 10322). The two listings tied to the hard calls, Atolls UK (Google Analytics, Search Console) and KoRo (Boulogne-Billancourt), already followed the rules after the review.
   - The change is kept in the label under `recheck` (labeller `claude-recheck`, Claude's value, the reason), so `--review` still builds its questions from Claude's first values. Every dev label now records `guide_version: 2`.
 
+### 2026-12-19: Evals: scoring rules, and the v2 baseline on dev
+- **Decision:** `python3 evals/score.py [--split dev|test] [--prompt v2]` scores a prompt's stored answers against the labels and writes `evals/results/<prompt>-<split>.md` (committed): the table, the target line and every miss. Rules:
+  - **Matching:** `evals/compare.py`'s `same`, the review's rules. Level, role family, visa and the graduation-year pair must be equal. Cities, languages and stack are compared as sets after case, accents and other names are folded (München = Munich, SFDC = Salesforce).
+  - **The stack isn't filtered:** items the guide leaves out (Excel, LinkedIn, "CRM") count against the model, unlike in the review.
+  - **A failed read is wrong on every field** (job 6014), since production fails on it too.
+  - **Accuracy** is the share of listings where the whole field matches. For cities, languages and stack, item-level **precision** (the model's items that are in the label) and **recall** (the label's items the model found) are added, over all items of the split.
+  - **Each field split by the listing's written language** (en, de, fr). The model reads the language, not the country, and every ES and NL listing is in English.
+- **Options considered:**
+  - Whole-field accuracy alone. Harsh on long lists: one missing item out of 16 makes Palantir's stack wrong. Item precision and recall alone hide how often a field is fully right. Both kept.
+  - Split by country. Language chosen instead (see above). The country can be added later.
+- **Baseline: prompt v2 on the dev set (50 listings, guide v2):** level 96%, role family 92%, cities 90%, languages 92%, stack 60% (precision 86%, recall 74%), graduation years 96%, visa 94%. The build plan's 90% target on level and role family is met. Each miss is listed in `evals/results/v2-dev.md`.
+- **Reading it:**
+  - 50 listings is a small set: one listing is 2 points. Dev numbers guide prompt changes; the README's number comes from the test set (124), scored only for versions that ship.
+  - **Stack, 20 misses:**
+    - 7 only because of items the guide leaves out (Excel, Google Sheets, Notion, LinkedIn).
+    - 12 real item differences. Mostly v2 leaving out items, nice-to-haves among them (Linux, the simulation solvers, Google Analytics). Once v2 added lab techniques (PCR, LC-MS), and once the only difference is a name: job 7913's ".NET Core" against the label's ".NET".
+    - 1 the failed read.
+    - Prompt v3's stack definition targets the first two groups.
+  - **Name variants:** the alias lists in `compare.py` also decide which fields `--review` counted as agreed, and so its spot-check sample. They're left alone for now, so the settled review stays as it was. Job 7913's ".NET Core" is the one stack miss that's only a name.
+  - **Other misses that prompt v3 targets:** "must have the right to work" read as visa `not_stated` (jobs 4671, 6560); a talent pool read as `junior` (5428); a start year read as a graduation year (2267); job 6014's date format.
+  - The scores measure agreement with Claude-made labels: see the two entries above for how they were checked and what that can't catch.
+
