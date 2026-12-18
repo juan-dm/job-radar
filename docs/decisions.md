@@ -425,7 +425,8 @@ One entry per significant decision: what was decided, the options considered, an
     - Stack: only named technologies and job software. No office and chat tools (Excel, Google Workspace, Slack, Notion), no social networks used as channels (LinkedIn), no categories ("CRM"). v2 put all of these in.
     - Talent pools and open applications are level `other` (Juan's call): they're not one role.
     - A listing open to several levels gets the most junior one it accepts, and an internship only for graduates is `graduate`: the site's question is "can I apply?".
-    - Role-family cases v2 is silent on: solution and value consultants, implementation specialists, customer support, and roles with two families.
+    - Role-family cases v2 is silent on: solution consultants (`fde_solutions`); value engineers (`growth_gtm` by default, since they build ROI and business cases for sales, and `fde_solutions` only if they build or configure the product for clients, the same test as implementation specialists; Juan's call); customer support (`other`); and roles with two families.
+  - **The listing's written language is stored separately:** `listing_language` in each label (and `language_guess` in `eval_listings`), not counted as a required language. Step 6 can show it as a hint ("written in German"), since a listing written in German usually needs German even when it doesn't say so. The "languages required" filter stays strict: only what the listing states.
   - **Counts:** 325 is the number of jobs in our countries with a v2 answer, each counted once (an earlier 339 counted jobs in two countries twice).
   - **For commit 3:** cities are free text, so the scorer normalises them (case, accents, "München" = "Munich") before comparing; stack names likewise (Salesforce = SFDC).
   - **Safety:** listing text has control characters removed before it's printed, so a listing can't send codes to the terminal.

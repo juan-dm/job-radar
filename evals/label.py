@@ -98,8 +98,9 @@ HELP = {
     "graduates, or an internship only for graduates. junior: ~0–2 years, not graduate-specific. other: more "
     "experience, Ausbildung, talent pools. Several levels → the most junior.",
     "role": "swe, ai (ML, applied/AI scientist), data (analytics, BI, data eng.), product (PM, design), "
-    "fde_solutions (solutions/sales/customer engineer, value consultant), growth_gtm (sales, SDR, marketing, "
-    "customer success), other (finance, HR, legal, ops, customer support, strategy, founders associate, "
+    "fde_solutions (solutions/sales/customer engineer, solution consultant; value engineers and implementation "
+    "specialists only if they build or configure the product for clients), growth_gtm (sales, SDR, marketing, "
+    "customer success, value engineers by default), other (finance, HR, legal, ops, customer support, strategy, founders associate, "
     "hardware). Rules marked [beyond v2] in the guide apply.",
     "cities": "English names (Munich, Cologne). Location line + what the text says about this job. "
     "No 'Remote', countries or regions.",

@@ -43,13 +43,13 @@ One of `swe`, `ai`, `data`, `product`, `fde_solutions`, `growth_gtm`, `other`.
 - **ai**: machine learning or AI: ML engineering, AI research, applied AI, applied or AI scientist, ML-focused data science.
 - **data**: data analysis, data engineering, business intelligence, analytics, data science that isn't mainly ML.
 - **product**: product management, product design, UX/UI design, product operations.
-- **fde_solutions**: forward deployed engineer, solutions engineer or architect, sales engineer, customer engineer, technical consultant who builds for clients. Also solution consultants and value engineers who build or configure for clients **[beyond v2]**.
-- **growth_gtm**: sales, SDR/BDR, account management, marketing (including product marketing and brand), growth, partnerships, customer success.
+- **fde_solutions**: forward deployed engineer, solutions engineer or architect, sales engineer, customer engineer, technical consultant who builds for clients. Also solution consultants **[beyond v2]**.
+- **growth_gtm**: sales, SDR/BDR, account management, marketing (including product marketing and brand), growth, partnerships, customer success. Also value engineers, by default: they build ROI and business cases for sales **[beyond v2]**.
 - **other**: everything else: finance, accounting, HR and recruiting, legal and compliance, operations, strategy, founders associate, procurement, hardware and aerospace engineering, science outside AI. Customer support and service agents go here, with operations **[beyond v2]**.
 
 Edge cases:
 - **Two families in one role** ("AI & Management Consulting"): label the one the day-to-day work is mostly about; if it's an even split, the more technical one. **[beyond v2]**
-- **Implementation or onboarding specialists**: `fde_solutions` if the job builds or configures for clients (integrations, scripts, technical set-up); `growth_gtm` if it's mainly training and supporting customers. **[beyond v2]**
+- **Implementation or onboarding specialists, and value engineers**: one test for both. `fde_solutions` if the job builds or configures the product for clients (integrations, scripts, technical set-up); otherwise `growth_gtm` (training and supporting customers; ROI and business cases for sales). **[beyond v2]**
 - **Talent pools**: the family they're for, if stated ("Open Application – Engineering" → `swe`); otherwise `other`. **[beyond v2]**
 
 ### Cities
@@ -108,10 +108,10 @@ Every rule marked **[beyond v2]** above, in one place. When the scores show v2 m
 1. Level: a listing open to several levels → the most junior one.
 2. Level: an internship only for graduates → `graduate`.
 3. Level: talent pools and open applications → `other`; their role family from their focus, or `other`.
-4. Role family: solution consultants and value engineers who build or configure for clients → `fde_solutions`.
+4. Role family: solution consultants → `fde_solutions`; value engineers → `growth_gtm`, unless they build or configure the product for clients (the same test as 7).
 5. Role family: customer support and service agents → `other`.
 6. Role family: two families in one role → the day-to-day one, or the more technical if even.
-7. Role family: implementation specialists split by whether they build or configure.
+7. Role family: implementation specialists and value engineers split by whether they build or configure the product for clients.
 8. Stack: named technologies and job software only (office and chat tools, social networks and categories left out), in their usual names.
 
 Prompt v3 states each of these, so from v3 on, guide and prompt agree.
