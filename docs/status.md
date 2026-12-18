@@ -2,7 +2,7 @@
 
 Source of truth for where the build is. Updated by `/wrap-up` at the end of every session.
 
-**Last updated:** 19 Dec 2026 (night)
+**Last updated:** 19 Dec 2026 (late night)
 **Current step:** 5 (evals), with step 3 (crawler) still watched to 20 Dec. Step 4 (AI extraction) is done (18 Dec), with one known gap: job 6014 (below). Step 2 is done for now: 188 companies, 159 with verified boards. The next growth is in Aug–Sep 2027, when internships are posted. Step 1 is done.
 
 ## Done
@@ -136,13 +136,17 @@ Source of truth for where the build is. Updated by `/wrap-up` at the end of ever
   - `label.py` records who answered each question (`labeller`, reason, confidence; `record_check` for checks), and `--review --summary` counts them. Job 6014's stack fixed to `Claude Code` (Juan's typo).
   - Labelling guide v2 (Juan's call): nice-to-haves count in the stack; cities from both the `Location:` line and the text. All 50 dev labels re-checked: 1 changed (job 1658 gains `Cloudflare`).
 - 19 Dec, commit 3: `python3 evals/score.py` (decisions.md, "Evals: scoring rules, and the v2 baseline on dev"). **v2 on dev (50):** level 96%, role family 92% (target 90%: met), cities 90%, languages 92%, stack 60% (precision 86%, recall 74%), grad years 96%, visa 94%. Every miss in `evals/results/v2-dev.md`. 7 of the 20 stack misses are only Excel/Sheets/Notion/LinkedIn.
+- 19 Dec, late night: test set labelled, v2 baseline on test (decisions.md, two entries, "Evals: the test set …" and "Evals: the v2 baseline on test …"). Order changed on Juan's call: test before `eval run` and prompt v3.
+  - `label.py --review` plans per split (dev's 54 questions unchanged); `score.py` adds tables by listing language and by country, every cell with its counts, groups under 20 marked "too small".
+  - 12 fresh Claude subagents labelled the 124 test listings blind (v2's answers file moved out of the repo meanwhile; rewritten identical). 2 fresh review subagents settled 88 questions: 68 disagreements (Claude won 65, v2 3) and 20 spot-check fields (0 shared mistakes). No hand check.
+  - **v2 on test (124):** level 94%, role family 89% (target 90%: missed by 2 listings), cities 96%, languages 91%, stack 69% (precision 86%, recall 79%), grad years 98%, visa 99%. 10 of 14 role-family misses are `growth_gtm` for `other`. German listings' role family 67% (14/21). Every miss in `evals/results/v2-test.md`.
 
 ## Known gaps
 - **Job 6014** (Deliveroo, Graduate Product Designer 2027, London): open, and still an error row from 17 Dec. The model wrote the start date as a full date twice, which the schema refuses. Fix in prompt v3 (accept a full date, keep the month), the first change the step 5 evals measure.
 
 ## Next action
-1. **Commit 4, `npm run eval -- run`:** run a prompt on the eval listings' frozen text (trigger `eval` in `extraction_runs`, stop at 350 requests used that day) and write its answers for `score.py`. First use: prompt v3 on dev (job 6014's date, the stack definition, the guide's [beyond v2] rules), then commit 5, the README table.
-2. Step 5 (evals), plan agreed 18 Dec (decisions.md, "Evals"): 174 listings frozen in `eval_listings` (at most 5 per company in a country; GB 28, ES 25, NL 21, DE 50 with 25 in German, FR 50 with 17 in French), 250 in Aug–Sep 2027. Dev 50 / test 124. Label fields: level, role family, cities, languages, stack, plus grad year and visa as quick fields; deadline dropped (v2 found one in 2 of 325 jobs and none of the 174). Labels and results in git. Commits: 1 migration + sample, 2 labelling guide + `label.py`, 3 `score.py` (v2 baseline on dev), 4 `eval run`, 5 README table, then prompt v3, then the GitHub Action (dev set on a prompt change).
+1. **Commit 4, `npm run eval -- run`:** run a prompt on the eval listings' frozen text (trigger `eval` in `extraction_runs`, stop at 350 requests used that day) and write its answers for `score.py`. Plan first (read `lib/extract/`). First use: prompt v3 on dev (job 6014's date, the stack definition, the guide's [beyond v2] rules, and role family's `growth_gtm` vs `other`), then commit 5, the README table with v2's test baseline.
+2. Step 5 (evals), plan agreed 18 Dec (decisions.md, "Evals"): 174 listings frozen in `eval_listings` (at most 5 per company in a country; GB 28, ES 25, NL 21, DE 50 with 25 in German, FR 50 with 17 in French), 250 in Aug–Sep 2027. Dev 50 / test 124. Label fields: level, role family, cities, languages, stack, plus grad year and visa as quick fields; deadline dropped (v2 found one in 2 of 325 jobs and none of the 174). Labels and results in git. Commits: 1 migration + sample, 2 labelling guide + `label.py`, 3 `score.py` (v2 baseline on dev), then the test set's labels and v2's test baseline (done 19 Dec), 4 `eval run`, 5 README table, then prompt v3, then the GitHub Action (dev set on a prompt change).
 3. Step 3:
    1. **Watch 3 days of runs** (to 20 Dec) with `/back-to-work`'s crawl-health check: `last_scheduled_run` under 1 hour old, and `failed_runs_24h` and `boards_not_read_26h` at 0. Step 3 is done when the crawl runs daily without you and closed jobs disappear within 24 h.
    2. After the Personio boards' next scheduled crawl (around 13:00 UTC on 18 Dec, the first with the page reader on Vercel), check `boards_failed` stayed 0.
@@ -161,6 +165,8 @@ Source of truth for where the build is. Updated by `/wrap-up` at the end of ever
 ## For the README
 - **Eval labels:** made by Claude (5 subagents, blind to the model's answers). Where Claude and prompt v2 disagree (27 fields in the dev set), plus job 6014's 7 fields where v2 failed, and 20 spot-check fields: 54 questions. Juan answered 10 by hand; a second blind Claude pass settled the other 44, and a separate Claude chat re-checked the 10 hardest of those (it changed 1). Mistakes both models share aren't caught, except by the spot check.
 - **Spot check:** 20 fields where Claude and v2 agree, labelled blind by the second Claude pass: 0 were wrong (Juan labelled 1 of them himself, and agreed). The second pass is Claude too, so it can share the labeller's mistakes: this shows Claude agrees with itself, not that the shared answers are right.
+- **Test set labels (124):** made the same way, with no hand check at all. 12 Claude subagents labelled blind; a second blind Claude pass (2 subagents) settled the 68 fields where Claude and v2 disagree (Claude won 65) and labelled 20 agreed fields blind (0 shared mistakes). Every test label and every settled disagreement is Claude's, so the test score measures agreement with Claude's reading of the guide.
+- **README baseline:** v2 on test, `evals/results/v2-test.md`. Show per-language and per-country scores only with their counts; GB (18), ES (15), NL (11) and French (14) are under 20 listings, too small to compare.
 
 ## Blocking
 - Nothing.

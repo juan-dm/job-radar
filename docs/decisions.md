@@ -523,3 +523,14 @@ One entry per significant decision: what was decided, the options considered, an
   - **Nobody checked the test labels by hand.** Every label is Claude's, and Claude settled every disagreement. The test score measures agreement with Claude's reading of the guide.
   - The 65-of-68 lean towards Claude's labels can be read two ways, as on dev (entry above). With no hand check on test, there's nothing to tell them apart.
   - The spot check was done by Claude too, so "0 of 20" shows that Claude agrees with itself.
+
+### 2026-12-19: Evals: the v2 baseline on test, and group scores with their counts
+- **Decision:** prompt v2's score on the test set is the README's baseline (`evals/results/v2-test.md`). `score.py` now splits each field by listing language and by country, in two tables. Every cell shows its counts ("86% (12/14)"), and a group under 20 listings is marked "too small" (Juan's call).
+- **Options considered:** percentages only, by language only (the dev results until now); counts in every cell with small groups marked; leaving small groups out. Chosen: counts and marks. Country comes back (the scoring entry above left it for later): readers in GB, ES and NL will look for their country, and the counts show how little is behind it.
+- **Why:** under 20 listings, one listing moves a group's score by more than 5 points, so it can't be compared with other groups or between prompts. On test, GB (18), ES (15), NL (11) and French (14) are too small; DE and FR (40 each), English (89) and German (21) aren't. On dev every group but English (42) is too small.
+- **Baseline: v2 on test (124 listings, guide v2):** level 94%, role family 89%, cities 96%, languages 91%, stack 69% (precision 86%, recall 79%), graduation years 98%, visa 99%. No failed reads (job 6014 is in dev). The build plan's 90% target is met on level and missed on role family: 110 of 124, 2 listings short.
+- **Reading it:**
+  - **Role family:** 10 of the 14 misses are v2 answering `growth_gtm` where the label says `other` (dev's job 8277 too), and one more where it says `data`. Prompt v3's role-family rules target this.
+  - **German listings:** role family 67% (14 of 21), against 92% in English. 21 listings is just over the bar, so it's one to watch in v3, not yet a firm finding.
+  - **Dev and test differ** (role family 92% vs 89%, stack 60% vs 69%). On 50 listings one listing is 2 points: dev compares prompts, test gives the headline.
+  - The test set is scored again only for a version that ships.
