@@ -14,7 +14,8 @@
     "check-boards": "tsx scripts/check-boards.ts",
     "load-companies": "tsx scripts/load-companies.ts",
     "crawl": "tsx scripts/crawl.ts",
-    "extract": "tsx scripts/extract.ts"
+    "extract": "tsx scripts/extract.ts",
+    "eval": "tsx scripts/eval.ts"
   },
   "dependencies": {
     "@google/genai": "3.11.1",
