@@ -2,7 +2,7 @@
 
 Source of truth for where the build is. Updated by `/wrap-up` at the end of every session.
 
-**Last updated:** 18 Dec 2026
+**Last updated:** 18 Dec 2026 (evening)
 **Current step:** 5 (evals), with step 3 (crawler) still watched to 20 Dec. Step 4 (AI extraction) is done (18 Dec), with one known gap: job 6014 (below). Step 2 is done for now: 188 companies, 159 with verified boards. The next growth is in Aug–Sep 2027, when internships are posted. Step 1 is done.
 
 ## Done
@@ -124,12 +124,19 @@ Source of truth for where the build is. Updated by `/wrap-up` at the end of ever
   - "To read" 0; 325 jobs in our countries have a v2 answer and 1 has an error row.
   - Step 4's "Done when" is met apart from job 6014, so step 4 is called done.
 
+- 18 Dec, evening: step 5, Claude labels the dev set (decisions.md, "Evals: Claude labels, checked by hand where Claude and v2 disagree"):
+  - Change of plan: Juan doesn't hand-label. Five fresh Claude subagents labelled the 50 dev listings blind, from the guide and the listing text only (`evals/claude-labelling.md`). All 50 passed `label.py`'s checks, and each carries `labeller: "claude"`.
+  - `npm run eval -- answers` writes v2's stored answers for the 174 listings to `evals/data/answers-v2.jsonl` (gitignored). It ran only after the labels were saved: 174 answers, 1 failed read (job 6014).
+  - Claude vs v2 on the dev set: 27 fields disagree, in 24 listings. Level 2, role family 3, cities 4, languages 4, stack 11 (with the guide's "doesn't count" items left out on both sides), grad years 1, visa 2. That leaves 316 fields that agree.
+  - `python3 evals/label.py --review`: 54 questions. 27 two-answer picks (options 1 and 2 in a fixed random order, whose is whose shown after the pick), job 6014's 7 fields labelled blind, and 20 spot-check fields labelled blind. Juan's answers carry `labeller: "juan"`. `evals/compare.py` holds the comparison rules, for `score.py` too.
+
 ## Known gaps
 - **Job 6014** (Deliveroo, Graduate Product Designer 2027, London): open, and still an error row from 17 Dec. The model wrote the start date as a full date twice, which the schema refuses. Fix in prompt v3 (accept a full date, keep the month), the first change the step 5 evals measure.
 
 ## Next action
-1. Step 5 (evals), plan agreed 18 Dec (decisions.md, "Evals"): 174 listings frozen in `eval_listings` (at most 5 per company in a country; GB 28, ES 25, NL 21, DE 50 with 25 in German, FR 50 with 17 in French), 250 in Aug–Sep 2027. Dev 50 / test 124. Label fields: level, role family, cities, languages, stack, plus grad year and visa as quick fields; deadline dropped (v2 found one in 2 of 325 jobs and none of the 174). Labels and results in git. Commits: 1 migration + sample, 2 labelling guide + `label.py`, 3 `score.py` (v2 baseline on dev), 4 `eval run`, 5 README table, then prompt v3, then the GitHub Action (dev set on a prompt change).
-2. Step 3:
+1. **Juan: run `python3 evals/label.py --review`** (54 questions; it saves as it goes, so it can be done in sittings). Then `python3 evals/label.py --review --summary` gives the spot-check result: copy it into "For the README" below. Then commit 3, `score.py` (v2 baseline on dev).
+2. Step 5 (evals), plan agreed 18 Dec (decisions.md, "Evals"): 174 listings frozen in `eval_listings` (at most 5 per company in a country; GB 28, ES 25, NL 21, DE 50 with 25 in German, FR 50 with 17 in French), 250 in Aug–Sep 2027. Dev 50 / test 124. Label fields: level, role family, cities, languages, stack, plus grad year and visa as quick fields; deadline dropped (v2 found one in 2 of 325 jobs and none of the 174). Labels and results in git. Commits: 1 migration + sample, 2 labelling guide + `label.py`, 3 `score.py` (v2 baseline on dev), 4 `eval run`, 5 README table, then prompt v3, then the GitHub Action (dev set on a prompt change).
+3. Step 3:
    1. **Watch 3 days of runs** (to 20 Dec) with `/back-to-work`'s crawl-health check: `last_scheduled_run` under 1 hour old, and `failed_runs_24h` and `boards_not_read_26h` at 0. Step 3 is done when the crawl runs daily without you and closed jobs disappear within 24 h.
    2. After the Personio boards' next scheduled crawl (around 13:00 UTC on 18 Dec, the first with the page reader on Vercel), check `boards_failed` stayed 0.
    3. The 8 boards new to the crawler: check the first scheduled run that reads them.
@@ -139,10 +146,14 @@ Source of truth for where the build is. Updated by `/wrap-up` at the end of ever
       - "To read" grows by a few jobs (Mistral's 4 Paris internships among them).
 
    Also in step 3, while the runs are watched: `check-boards` reuses the crawler's readers.
-3. Aug–Sep 2027, when internships are posted:
+4. Aug–Sep 2027, when internships are posted:
    - Re-check Workday: decisions.md lists the three checks to do before building a reader.
    - Grow the company list again. Batch 3b (UK) sources: Octopus Ventures (179 companies), MMC (82), JamJar (67), Accel. The batch 3 scripts are in `private/batch3-scripts/`.
    - Two [Check]s by hand: Booking.com's public jobs system (open any job's Apply link) and Bloomberg's Avature site.
+
+## For the README
+- **Eval labels:** made by Claude (5 subagents, blind to the model's answers), then checked by hand by Juan wherever Claude and prompt v2 disagree (27 fields in the dev set, plus job 6014's 7 fields, where v2 failed). Mistakes both models share aren't caught, except in the spot check.
+- **Spot check:** not run yet. Fill in after the review: "Juan labelled N fields where Claude and v2 agree, blind: M were wrong." (`python3 evals/label.py --review --summary`, last line).
 
 ## Blocking
 - Nothing.
