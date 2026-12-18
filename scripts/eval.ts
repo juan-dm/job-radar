@@ -5,6 +5,7 @@
  *      npm run eval -- sample --dry-run --list   (the same, with each listing's title)
  *      npm run eval -- sample                    (pick them and freeze their text in eval_listings)
  *      npm run eval -- sample --replace          (delete the sample and pick again: only before labelling starts)
+ *      npm run eval -- export                    (write the frozen listings to evals/data/listings.jsonl for label.py)
  *
  * The pool is every open job in our 5 countries that the current prompt
  * and model (lib/extract/config.ts) have read on the text it has now, so
@@ -14,12 +15,15 @@
  * Needs NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SECRET_KEY in .env.local.
  * The keys are only read here, never printed.
  */
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
 import { loadEnvFile } from "node:process";
 import { parseArgs } from "node:util";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { chunks, readAll, throwIf } from "../lib/crawler/store";
 import { guessLanguage, pickSample, COUNTRIES, LANGUAGES, PER_COMPANY, type Language, type Picked } from "../lib/eval/sample";
 import { MODEL, PROMPT_VERSION, PROVIDER } from "../lib/extract/config";
+import { listingText } from "../lib/extract/extract";
 import { createAdminClient } from "../lib/supabase-admin";
 
 /** A job as eval_listings stores it: what the model is told, and the hash of its description. */
@@ -53,12 +57,17 @@ async function main() {
       replace: { type: "boolean" },
     },
   });
-  if (positionals[0] !== "sample") {
-    throw new Error("Usage: npm run eval -- sample [--dry-run] [--list] [--replace]");
+  const command = positionals[0];
+  if (command !== "sample" && command !== "export") {
+    throw new Error("Usage: npm run eval -- sample [--dry-run] [--list] [--replace]  |  npm run eval -- export");
   }
 
   loadEnvFile(".env.local");
   const db = createAdminClient();
+  if (command === "export") {
+    await exportListings(db);
+    return;
+  }
   const pool = await loadPool(db);
   const sample = pickSample(
     pool.jobs.map((job) => ({
@@ -255,6 +264,73 @@ async function save(db: SupabaseClient, sample: Picked[], byId: Map<number, JobT
     console.log(`Replaced the old sample (${existing} listings; ${drop.length} of them not in the new one).`);
   }
   console.log(`Saved ${rows.length} listings in eval_listings.`);
+}
+
+/** Where `export` writes the listings for evals/label.py. Gitignored: companies wrote the text. */
+const LISTINGS_FILE = "evals/data/listings.jsonl";
+
+/**
+ * Writes the frozen listings to LISTINGS_FILE, one JSON object per line:
+ * dev set first, then by country and id. `text` is exactly what the model
+ * is sent (listingText: the labelled lines, the description, emails and
+ * phone numbers removed), so the labels are made from the same text the
+ * model read.
+ */
+async function exportListings(db: SupabaseClient) {
+  type Row = {
+    job_id: number;
+    split: "dev" | "test";
+    country: (typeof COUNTRIES)[number];
+    language_guess: Language;
+    title: string;
+    company: string;
+    location: string | null;
+    countries: string[];
+    employment_type: string | null;
+    department: string | null;
+    posted_at: string | null;
+    description: string;
+  };
+  const rows = await readAll<Row>("reading eval_listings", (from, to) =>
+    db
+      .from("eval_listings")
+      .select(
+        "job_id, split, country, language_guess, title, company, location, countries, employment_type, department, posted_at, description",
+      )
+      .order("job_id")
+      .range(from, to),
+  );
+  if (rows.length === 0) throw new Error("eval_listings is empty: run `npm run eval -- sample` first");
+
+  const order = (row: Row) => [row.split === "dev" ? 0 : 1, COUNTRIES.indexOf(row.country), row.job_id];
+  rows.sort((a, b) => {
+    const [x, y] = [order(a), order(b)];
+    return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
+  });
+  const lines = rows.map((row) =>
+    JSON.stringify({
+      job_id: row.job_id,
+      split: row.split,
+      country: row.country,
+      language_guess: row.language_guess,
+      company: row.company,
+      title: row.title,
+      text: listingText({
+        title: row.title,
+        company: row.company,
+        location: row.location,
+        countries: row.countries,
+        employmentType: row.employment_type,
+        department: row.department,
+        postedAt: row.posted_at,
+        description: row.description,
+      }),
+    }),
+  );
+  mkdirSync(dirname(LISTINGS_FILE), { recursive: true });
+  writeFileSync(LISTINGS_FILE, `${lines.join("\n")}\n`, "utf8");
+  const dev = rows.filter((row) => row.split === "dev").length;
+  console.log(`Wrote ${rows.length} listings (dev ${dev}, test ${rows.length - dev}) to ${LISTINGS_FILE}. It's gitignored.`);
 }
 
 main().catch((err) => {

@@ -3,6 +3,14 @@ CLAUDE.local.md
 private/
 .env.local
 
+# eval listings' text: written by `npm run eval -- export`, kept out of the public repo (companies wrote it)
+evals/data/listings.jsonl
+evals/data/*.tmp
+
+# python (evals/)
+__pycache__/
+.venv/
+
 # ---- Next.js defaults (from create-next-app) ----
 # See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
 
