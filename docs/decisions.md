@@ -569,3 +569,8 @@ One entry per significant decision: what was decided, the options considered, an
 - **Left out on purpose:** the guide's "founders associate" and "science outside AI" examples for `other`; the rule still holds without them (v2's "research outside AI" is kept).
 - **Caveat for the README:** the dev rules came from dev misses, so some of v3's dev gain is built in. The honest number is v3 on the test set, run once, only if v3 holds up on dev.
 - `npm run extract -- --freeze --prompt v3` freezes a version other than production's, so it can run in the evals.
+
+### 2026-12-19: Evals: prompt v3 on dev
+- **Result (50 listings, run 19, 53 requests, $0; paid tier would be $0.0758):** level 96% (v2 96%), role family 96% (92%), cities 96% (90%), languages 98% (92%), stack 72% (60%; precision 93%, recall 86%), grad years 98% (96%), visa 98% (94%). Job 6014 reads now (0 failed reads): the "year and month only" line was enough, and the schema's full-date fallback wasn't needed. Every miss: `evals/results/v3-dev.md`.
+- **How to read it:** the rules came from dev misses, so part of this gain is built in. Dev picks between prompts; only the test set says how good v3 is. v3 was frozen before this run and not changed after it.
+- **Next:** run v3 once on test (the repo rule: rerun the evals after any prompt change), then decide whether production moves to v3.
