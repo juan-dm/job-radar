@@ -7,7 +7,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import type { Get } from "./types";
 
 // Tells board owners who is calling and where to find out more.
-export const USER_AGENT = "RoleSnipeBot/0.1 (+https://github.com/juan-dm/job-radar)";
+export const USER_AGENT = "RoleSnipeBot/0.1 (+https://github.com/juan-dm/rolesnipe)";
 // Smallest gap between any two requests.
 const GAP_MS = 1000;
 // Bigger gaps for systems that need them: Workable answered

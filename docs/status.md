@@ -3,7 +3,7 @@
 Source of truth for where the build is. Updated by `/wrap-up` at the end of every session.
 
 **Last updated:** 19 Dec 2026 (afternoon, after the dev2 attempt)
-**Name and address (19 Dec):** the product is RoleSnipe, live at https://rolesnipe.vercel.app (old address redirects). Search Console: add the new address.
+**Name and address (19 Dec):** the product is RoleSnipe, live at https://rolesnipe.vercel.app (old address redirects). Repo renamed to `juan-dm/rolesnipe`. Search Console verification tag is live; Juan clicks Verify, then submits `/sitemap.xml`.
 **Current step:** 6 (public site), not started. Step 5 (evals) is done with one known gap: role family 87% on test, under the 90% target (below). Step 3 (crawler) is still watched to 20 Dec. Step 4 is done. Step 2 is done for now (188 companies, 159 with verified boards; next growth Aug–Sep 2027). Step 1 is done.
 
 ## Done

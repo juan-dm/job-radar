@@ -654,4 +654,9 @@ One entry per significant decision: what was decided, the options considered, an
 - **Decision:** Product renamed from "Job Radar (working name)" to RoleSnipe. Vercel project renamed `job-radar` → `rolesnipe`; the address is now `https://rolesnipe.vercel.app` (it was free). The old `job-radar-beryl-three.vercel.app` stays attached to the project and redirects (308, permanent) to the new host. `SITE_URL` in `lib/public/site.ts` points at the new host, so the sitemap, robots.txt and canonical URLs use it.
 - **Options:** keep the old name until a domain is bought (rejected: Juan hasn't set up Search Console yet, so changing now costs no indexing history); buy a domain now (rejected earlier: no spend).
 - **Why:** the earlier the host changes, the less indexing is lost. A permanent redirect passes the old address's signals to the new one.
-- **Kept on purpose:** the GitHub repo is still `juan-dm/job-radar` (the crawler's user agent, now `RoleSnipeBot/0.1`, links to it); the local Supabase CLI `project_id` is unchanged; older entries in these docs keep the old name as history.
+- **Kept on purpose:** the local Supabase CLI `project_id` is unchanged; older entries in these docs keep the old name as history.
+
+## Rename the GitHub repo, add Search Console verification (19 Dec 2026)
+- **Decision:** GitHub repo `juan-dm/job-radar` → `juan-dm/rolesnipe` (`gh repo rename`; `gh` installed with Homebrew and logged in by Juan). The git remote is `git@github.com:juan-dm/rolesnipe.git` (SSH, as before). Both `USER_AGENT` lines (`lib/crawler/fetch.ts`, `scripts/check-boards.ts`) now link to the new repo URL, so the contact URL in the crawler's user agent is current. Search Console ownership is proved with a meta tag through Next.js `metadata.verification.google` in `app/layout.tsx`.
+- **Options:** leave the repo name (rejected: GitHub redirects the old URL, but the user agent's contact link should be the real one); verify by DNS or an HTML file (rejected: no custom domain, and the meta tag is one line).
+- **Why:** one name everywhere, before the site is indexed.
