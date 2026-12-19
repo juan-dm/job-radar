@@ -48,7 +48,7 @@ A listing counts as right only when the whole field matches (for lists, the same
 
 ## Run locally
 
-Needs Node.js 20.9 or newer.
+Needs Node.js 24 (`package.json` pins `24.x`; `nvm use` reads `.nvmrc`).
 
 ```bash
 npm install
