@@ -37,6 +37,19 @@ If create-next-app refuses because the folder isn't empty, scaffold in a temp fo
 5. For dashboard steps (Supabase, Vercel, PostHog, Google Search Console), give numbered click-by-click steps and say why each one exists.
 6. Log every significant decision in `docs/decisions.md` (decision, options, why). Log failures and their fixes in `docs/what-broke.md`.
 
+## Autonomy
+Work through the build plan without asking. This replaces "wait for an OK" in rule 1 above: still explain the plan in plain words and list the files, but then go ahead. Rules 2–6 and the hard rules stay.
+- Decide yourself whenever `docs/decisions.md` or the build plan already points the way. Log every decision you make in `docs/decisions.md`.
+- Use the `runner` agent (Haiku) for mechanical jobs: tests, lint, build, git status/commit/push, and file searches.
+- Stop and ask only for:
+  1. Spending money (the Gemini free tier is $0; anything that would charge).
+  2. Changes to the live database schema.
+  3. Anything that makes the site or data public.
+  4. Dropping or changing a "Done when" target.
+  5. A choice between two options that changes what the product does for users.
+- When something breaks, fix it yourself (this replaces rule 4's "hint first") and log the cause and fix in `docs/what-broke.md`.
+- At each stop, give a 5-line summary: what's done, the decision needed, your recommendation.
+
 ## Commands
 - `npm run dev`: local dev server at http://localhost:3000, reloads on save.
 - `npm run build`: production build, the same one Vercel runs. Run it before pushing.
