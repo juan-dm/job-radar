@@ -550,3 +550,22 @@ One entry per significant decision: what was decided, the options considered, an
 - **Why it shares `extraction_runs`:** the daily count (`requestsSince`) and the "run still going" check read that table, so an eval run and a scheduled run can't overlap or overrun the free tier together. `/back-to-work`'s health query counts failed eval runs too; its "last scheduled" lines look only at trigger `schedule`.
 - **Shared code:** `lib/extract/run.ts` exports its run-log helpers (`startRun` with a prompt version, `updateRun`, `requestsSince`, `runGoing`) and a new `createCountingLlm`, which both runs use to add up every reply's tokens.
 - **Applied** with `npx supabase db push --remote --yes` (migration `20261218233539`). Checked on the live database: RLS on, no policies, no public grants, the `run_id` index, and the trigger check allowing `eval`.
+
+### 2026-12-19: Autonomy section, and a Haiku `runner` agent
+- **Decision:** CLAUDE.md gets an "Autonomy" section (Juan's call): work through the build plan without asking, decide alone where decisions.md or the build plan already points the way, and stop only for spending money, live database schema changes, anything that makes the site or data public, changing a "Done when" target, or a choice that changes what the product does for users. Each stop gets a 5-line summary. `.claude/agents/runner.md` (Haiku) takes mechanical jobs: tests, lint, type check, build, git, file search. `code-reviewer` was already on Sonnet.
+- **Options considered:** keep "wait for an OK" before every change (safe, slow); autonomy with a stop list (chosen).
+- **Why:** fewer stops and fewer tokens on routine work. The hard rules (robots.txt, secrets, rate limits, eval reruns) are unchanged.
+- **Open point for Juan:** rule 4's "hint first, fix only when asked" is replaced by "fix it and log it in what-broke.md". That works against the learning method in `CLAUDE.local.md` ("find a bug's cause before asking for the fix"). A "hint mode" switch would keep both; not added until Juan decides.
+- **Note:** an agent file added mid-session is only found after a restart.
+
+### 2026-12-19: Prompt v3 (rules from the labelling guide and the dev misses only)
+- **Decision:** `lib/extract/prompts/v3/` is v2 plus the guide's 10 [beyond v2] rules and the dev misses, and nothing from the test set. Production stays on v2 (`config.ts` unchanged).
+  - **Level:** most junior level accepted; graduates-only internship → `graduate`; talent pools and open applications → `other`; "Associate" decided by experience.
+  - **Role family:** solution consultants → `fde_solutions`; product marketing and brand → `growth_gtm`; customer support → `other`; mixed roles by the day-to-day work; implementation specialists and value engineers by the build-or-configure test; talent pools by their stated family.
+  - **Cities:** from the `Location:` line and the text, both (the model's input does have that line, `listingText`).
+  - **Stack:** the guide's counts and doesn't-count lists, usual names, nice-to-haves count. The cap stays at 15 (the guide says no limit): `tidy()` already cuts at 15, and a cap stops runaway lists.
+  - **From dev misses:** job 6014 (start date: "year and month only, never a day"); jobs 4671 and 6560 (visa: the guide's exact "right to work" phrases, "relocation support alone isn't sponsorship"); job 2267 (a start year isn't a graduation year, "final-year student" → null); job 5428 (talent pool).
+- **Start date and the database:** the `start_date` CHECK only allows `YYYY-MM` or `asap`, and changing it is a live schema change, so v3's schema accepts a full date and `tidy()` cuts it to `YYYY-MM` before anything is stored. If the prompt line alone fixes job 6014, the schema change is a safety net.
+- **Left out on purpose:** the guide's "founders associate" and "science outside AI" examples for `other`; the rule still holds without them (v2's "research outside AI" is kept).
+- **Caveat for the README:** the dev rules came from dev misses, so some of v3's dev gain is built in. The honest number is v3 on the test set, run once, only if v3 holds up on dev.
+- `npm run extract -- --freeze --prompt v3` freezes a version other than production's, so it can run in the evals.

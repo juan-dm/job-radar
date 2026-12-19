@@ -75,6 +75,17 @@ describe("extractJob", () => {
     assert.deepEqual(result.usage, usage);
   });
 
+  test("v3's full start date is cut to year and month, and 'asap' stays", async () => {
+    const v3 = loadPrompt("v3");
+    for (const [given, stored] of [["2027-09-01", "2027-09"], ["2027-09", "2027-09"], ["asap", "asap"]]) {
+      const { llm } = fakeLlm([ok({ ...answer, start_date: given })]);
+      const result = await extractJob(listing, { llm, limiter: limiter(), prompt: v3 });
+      assert.ok(result.ok);
+      if (!result.ok) return;
+      assert.equal(result.fields.start_date, stored);
+    }
+  });
+
   test("the stack keeps the first 15, and NUL characters are dropped", async () => {
     const stack = ["Py\u0000thon", ...Array.from({ length: 20 }, (_, i) => `Tool${i}`)];
     const { llm } = fakeLlm([ok({ ...answer, stack })]);

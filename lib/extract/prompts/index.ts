@@ -14,8 +14,9 @@ import path from "node:path";
 import { z } from "zod";
 import { Fields as FieldsV1 } from "./v1/schema";
 import { Fields as FieldsV2 } from "./v2/schema";
+import { Fields as FieldsV3 } from "./v3/schema";
 
-const SCHEMAS = { v1: FieldsV1, v2: FieldsV2 };
+const SCHEMAS = { v1: FieldsV1, v2: FieldsV2, v3: FieldsV3 };
 
 /** Where the folders are. Read from the project root, where npm scripts run. */
 export const PROMPTS_DIR = path.join(process.cwd(), "lib", "extract", "prompts");

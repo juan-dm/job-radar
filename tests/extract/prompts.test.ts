@@ -12,7 +12,7 @@ describe("prompt versions", () => {
     }
   });
 
-  for (const version of ["v1", "v2"]) {
+  for (const version of ["v1", "v2", "v3"]) {
     test(`${version} loads, and the model's schema has only keywords Gemini accepts`, () => {
       const prompt = loadPrompt(version);
       assert.match(prompt.instructions, /only what the listing states/);
@@ -31,6 +31,26 @@ describe("prompt versions", () => {
   test("v2 takes work_mode only from the job's own arrangement, not from words about the team", () => {
     const { instructions } = loadPrompt("v2");
     assert.match(instructions, /"collaborate with a distributed and hybrid team"[^\n]*alone → `"not_stated"`/);
+  });
+
+  test("v3 carries the guide's rules that v2 lacked", () => {
+    const { instructions } = loadPrompt("v3");
+    assert.match(instructions, /most junior level it accepts/);
+    assert.match(instructions, /already graduated[^\n]*`"graduate"`/);
+    assert.match(instructions, /talent pools or open applications/);
+    assert.match(instructions, /must be eligible to work in the UK/);
+    assert.match(instructions, /Relocation support alone is not visa sponsorship/);
+    assert.match(instructions, /A start year is not a graduation year/);
+    assert.match(instructions, /Does not count: general office and communication tools/);
+    assert.match(instructions, /never a day/);
+  });
+
+  test("v3 takes a full start date, v2 doesn't (job 6014)", () => {
+    const fields = { start_date: "2027-09-01" };
+    const startDate = (version: string) => loadPrompt(version).schema.shape.start_date.safeParse(fields.start_date).success;
+    assert.equal(startDate("v2"), false);
+    assert.equal(startDate("v3"), true);
+    assert.equal(loadPrompt("v3").schema.shape.start_date.safeParse("2027-13-01").success, false);
   });
 
   test("an unknown version is refused", () => {

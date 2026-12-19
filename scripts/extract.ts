@@ -6,6 +6,7 @@
  *      npm run extract -- --limit 5          (read 5 jobs with the model and store the answers)
  *      npm run extract                       (read every job that passes the screen)
  *      npm run extract -- --freeze           (freeze the prompt version in config.ts before its first real run)
+ *      npm run extract -- --freeze --prompt v3  (freeze another version, to try it in the evals before production uses it)
  *
  * Needs NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SECRET_KEY and (except for
  * --dry-run) GEMINI_API_KEY in .env.local. The keys are only read here,
@@ -26,12 +27,14 @@ async function main() {
       list: { type: "boolean" },
       limit: { type: "string" },
       freeze: { type: "boolean" },
+      prompt: { type: "string" },
     },
   });
 
   if (values.freeze) {
-    freeze(PROMPT_VERSION);
-    console.log(`Prompt ${PROMPT_VERSION} frozen in lib/extract/prompts/frozen.json. Commit that file.`);
+    const version = values.prompt ?? PROMPT_VERSION;
+    freeze(version);
+    console.log(`Prompt ${version} frozen in lib/extract/prompts/frozen.json. Commit that file.`);
     return;
   }
 

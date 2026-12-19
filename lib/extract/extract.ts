@@ -110,6 +110,8 @@ function tidy(fields: Fields): Fields {
     cities: unique(fields.cities),
     languages_required: unique(fields.languages_required.map((code) => code.toLowerCase())),
     salary_currency: fields.salary_currency?.toUpperCase() ?? null,
+    // Prompt v3 accepts "2027-09-01"; the database stores "2027-09" ("asap" stays).
+    start_date: fields.start_date?.slice(0, 7) ?? null,
     // The prompt asks for at most 15, most important first.
     stack: unique(fields.stack).slice(0, 15),
   };
