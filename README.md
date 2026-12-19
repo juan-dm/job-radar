@@ -20,7 +20,7 @@ The AI agent reads each listing and fills in fields. This table scores those fie
 
 A listing counts as right only when the whole field matches (for lists, the same items). The stack isn't filtered: office tools and other items the guide leaves out (Excel, Slack, LinkedIn) count against the model. Target: 90% on level and role family; role family is short with both prompts (v2 by 2 listings, v3 by 3). Prompt v3's rules came from the labelling guide and from misses on the 50-listing dev set, none from the test set; its dev score rose more (role family 92% to 96%) than its test score, which is the gap to expect from tuning on dev. Item-level precision and recall, and every miss: [`evals/results/v2-test.md`](evals/results/v2-test.md), [`evals/results/v3-test.md`](evals/results/v3-test.md).
 
-**By the language the listing is written in, and by country.** Groups under 20 listings are marked *too small*: one listing moves their score by more than 5 points, so they can't be compared. No listing in the sample is written in Spanish or Dutch, so those two languages aren't tested yet.
+**By the language the listing is written in, and by country (prompt v2; prompt v3's are in its results file).** Groups under 20 listings are marked *too small*: one listing moves their score by more than 5 points, so they can't be compared. No listing in the sample is written in Spanish or Dutch, so those two languages aren't tested yet.
 
 | Field | English (89) | German (21) | French (14, *too small*) |
 |---|---|---|---|
