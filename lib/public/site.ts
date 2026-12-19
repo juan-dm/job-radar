@@ -15,4 +15,4 @@
 export const INDEXABLE = true;
 
 /** The public address, without a trailing slash. Canonical URLs and the sitemap are built from it. */
-export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://job-radar-beryl-three.vercel.app").replace(/\/+$/, "");
+export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://rolesnipe.vercel.app").replace(/\/+$/, "");

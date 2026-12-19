@@ -17,7 +17,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   // Makes each page's relative canonical address absolute.
   metadataBase: new URL(SITE_URL),
-  title: { default: "Job Radar", template: "%s | Job Radar" },
+  title: { default: "RoleSnipe", template: "%s | RoleSnipe" },
   description:
     "Internships, graduate and junior tech roles in the UK, Spain, Germany, France and the Netherlands.",
   // Not public yet: no search engine may list any page until Juan says "go
@@ -36,7 +36,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <header className="border-b border-foreground/15">
           <nav className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
             <Link href="/" className="font-semibold tracking-tight">
-              Job Radar
+              RoleSnipe
             </Link>
             <Link href="/jobs" className="text-sm hover:underline">
               Browse roles

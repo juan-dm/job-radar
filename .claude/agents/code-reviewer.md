@@ -1,6 +1,6 @@
 ---
 name: code-reviewer
-description: Reviews uncommitted changes in the Job Radar repo before a commit. Use before every commit or push, and whenever /wrap-up runs. Read-only; never edits files.
+description: Reviews uncommitted changes in the RoleSnipe repo before a commit. Use before every commit or push, and whenever /wrap-up runs. Read-only; never edits files.
 tools: Read, Grep, Glob, Bash
 model: sonnet
 ---

@@ -1,6 +1,6 @@
-# Job Radar (working name)
+# RoleSnipe
 
-Early-career tech job radar for the UK, Spain, Germany, France and the Netherlands.
+Early-career tech roles in the UK, Spain, Germany, France and the Netherlands.
 It pulls internship, graduate and junior listings straight from company job-board feeds. An AI agent then reads each listing to work out who can apply: level, role family, graduation year, languages, visa / right to work, deadline.
 
 ## Stack

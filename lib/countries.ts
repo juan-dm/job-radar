@@ -1,5 +1,5 @@
 /**
- * The five countries Job Radar covers, and helpers that find them in
+ * The five countries RoleSnipe covers, and helpers that find them in
  * job-board location data. Used by scripts/check-boards.ts and by the
  * crawler (lib/crawler/places.ts) for each job's location.
  */

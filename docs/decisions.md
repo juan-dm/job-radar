@@ -649,3 +649,9 @@ One entry per significant decision: what was decided, the options considered, an
 - **Decision (Juan, 19 Dec):** after the Vercel checks passed (valid pages 200, unknown addresses 404, time to first byte 0.1–1.0 s on production), set `INDEXABLE = true` in `lib/public/site.ts`. That flips together: meta robots `index, follow`, no `X-Robots-Tag` header, `robots.txt` allows everything and names the sitemap, and the sitemap lists every page.
 - **Left to Juan (needs his Google login):** add the site to Google Search Console and submit `/sitemap.xml`.
 - **Still true:** job descriptions are never shown; the apply link goes to the company's own posting; pages say the AI-read fields can be wrong. To pull back: set `INDEXABLE` to `false` and deploy; Search Console's removals tool speeds up removing pages already indexed.
+
+## Rename to RoleSnipe, new address (19 Dec 2026)
+- **Decision:** Product renamed from "Job Radar (working name)" to RoleSnipe. Vercel project renamed `job-radar` → `rolesnipe`; the address is now `https://rolesnipe.vercel.app` (it was free). The old `job-radar-beryl-three.vercel.app` stays attached to the project and redirects (308, permanent) to the new host. `SITE_URL` in `lib/public/site.ts` points at the new host, so the sitemap, robots.txt and canonical URLs use it.
+- **Options:** keep the old name until a domain is bought (rejected: Juan hasn't set up Search Console yet, so changing now costs no indexing history); buy a domain now (rejected earlier: no spend).
+- **Why:** the earlier the host changes, the less indexing is lost. A permanent redirect passes the old address's signals to the new one.
+- **Kept on purpose:** the GitHub repo is still `juan-dm/job-radar` (the crawler's user agent, now `RoleSnipeBot/0.1`, links to it); the local Supabase CLI `project_id` is unchanged; older entries in these docs keep the old name as history.

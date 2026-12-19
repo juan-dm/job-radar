@@ -50,7 +50,7 @@ import { readPersonioFeed, type PersonioPosition } from "../lib/crawler/personio
 import { readTeamtailorFeed, type TeamtailorFeed, type TeamtailorJob } from "../lib/crawler/teamtailor";
 
 // Tells board owners who is calling and where to find out more.
-const USER_AGENT = "JobRadarBot/0.1 (+https://github.com/juan-dm/job-radar)";
+const USER_AGENT = "RoleSnipeBot/0.1 (+https://github.com/juan-dm/job-radar)";
 // Smallest gap between any two requests.
 const DELAY_MS = 1000;
 // Bigger gaps for systems that need them: Workable answered

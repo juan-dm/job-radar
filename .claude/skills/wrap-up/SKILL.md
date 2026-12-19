@@ -1,6 +1,6 @@
 ---
 name: wrap-up
-description: End a Job Radar work session. Reviews the changes, updates the status notes, writes a one-page build note when a build step is finished, then commits and pushes. Use when Juan says "wrap up", "let's stop" or runs /wrap-up.
+description: End a RoleSnipe work session. Reviews the changes, updates the status notes, writes a one-page build note when a build step is finished, then commits and pushes. Use when Juan says "wrap up", "let's stop" or runs /wrap-up.
 ---
 
 # Wrap up

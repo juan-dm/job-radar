@@ -1,6 +1,6 @@
 ---
 name: back-to-work
-description: Start a Job Radar work session. Syncs with GitHub, loads the status notes and current step, checks the local setup, and states the single next action. Use when Juan says "let's get back to work" or runs /back-to-work.
+description: Start a RoleSnipe work session. Syncs with GitHub, loads the status notes and current step, checks the local setup, and states the single next action. Use when Juan says "let's get back to work" or runs /back-to-work.
 ---
 
 # Back to work
