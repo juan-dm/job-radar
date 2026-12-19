@@ -151,6 +151,11 @@ Source of truth for where the build is. Updated by `/wrap-up` at the end of ever
   - **dev2** (49 listings outside the first 174, labelled blind by 5 Claude subagents; migration `20261219150000` allows split `dev2`): v3 scores role family 94%, with none of its 3 misses on the other vs growth_gtm boundary that causes 7 of the 16 test misses. Nothing to tighten from, so **no v4**; role family is a known gap.
   - Pushed through `eed4650`, then `4ca75a9`; `6d19727` and the later commits are local until pushed.
 
+- 19 Dec, evening: dev-set eval GitHub Action (decisions.md, "Evals: the GitHub Action"):
+  - `.github/workflows/eval-dev.yml`: `workflow_dispatch` + push to main on extraction/eval code only. Reads a fixed 20-listing sample of dev with production's prompt (`npm run eval -- run --ci`), scores it (`score.py --sample --min-answered 15 --min-score 0.8`). Secrets `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `GEMINI_API_KEY` set on `juan-dm/rolesnipe` with `gh secret set`. CI stops at 300 requests used that day; no `eval_answers` writes. Read-only DB role not possible (the run logs to `extraction_runs`).
+  - First run (`a8b4f06`): everything worked up to the cap guard: 298 requests already used that day by the v3 re-read, so it read 2 of 20 and went red on purpose. **Not yet a green run, so no README badge yet.**
+  - 432 TypeScript tests and 66 Python tests pass; lint and type check clean.
+
 ## Known gaps
 - **Role family on test: 87% (108/124), target 90%** (3 listings short). v3 was tuned on dev; dev2 (94%) didn't show the other vs growth_gtm boundary that causes 7 of the 16 test misses. Not fixed, not hidden: the README says so. Retest with the 250-listing sample in Aug–Sep 2027.
 - **Job 6014** is fixed by v3 (read on 19 Dec with the start date cut to `YYYY-MM`); it counted as a gap under v2 only.
@@ -158,7 +163,7 @@ Source of truth for where the build is. Updated by `/wrap-up` at the end of ever
 ## Next action
 1. **Step 6, public site, live and indexable (19 Dec).** Pages, filters, sitemap, canonicals and hard 404 are on main; `INDEXABLE = true`. Open: Juan adds the site to Google Search Console and submits `/sitemap.xml`; "Done when" is pages indexed there. Gemini stays on v3 for extraction; step 8 (match agent) must use a different free model (decisions.md).
 2. **Production's re-read of v3:** "To read" should fall from 326 to 0 over about two days (about 40–60 a run, 8 runs a day). Check `/back-to-work`'s extraction numbers: `jobs_failed_24h` near 0, no failed runs. v3 error rows: 0 so far.
-2b. **Step 5 leftover:** the GitHub Action that runs the dev set on a prompt change (needs the Supabase secret key and Gemini key as GitHub secrets: Juan's call). Until then, rerun by hand: `npm run extract -- --freeze --prompt vN`, `npm run eval -- run --prompt vN --split dev`, `python3 evals/score.py --prompt vN`; test only for a version that ships.
+2b. **Step 5 leftover, nearly done:** the GitHub Action is built; it needs one green run, then add the badge to the README (`![eval-dev](https://github.com/juan-dm/rolesnipe/actions/workflows/eval-dev.yml/badge.svg)`). Run it with `gh workflow run eval-dev.yml -R juan-dm/rolesnipe` once the day's requests are under about 280 (check `extraction_runs`, or after the 09:00 CET reset once the v3 re-read has drained). Rerun by hand otherwise: `npm run extract -- --freeze --prompt vN`, `npm run eval -- run --prompt vN --split dev`, `python3 evals/score.py --prompt vN`; test only for a version that ships.
 3. Step 3:
    1. **Watch 3 days of runs** (to 20 Dec) with `/back-to-work`'s crawl-health check: `last_scheduled_run` under 1 hour old, and `failed_runs_24h` and `boards_not_read_26h` at 0. Step 3 is done when the crawl runs daily without you and closed jobs disappear within 24 h.
    2. After the Personio boards' next scheduled crawl (around 13:00 UTC on 18 Dec, the first with the page reader on Vercel), check `boards_failed` stayed 0.

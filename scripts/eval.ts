@@ -506,6 +506,12 @@ async function evalCi(db: SupabaseClient, values: { prompt?: string; out?: strin
     log: (line) => console.log(line),
   });
   if (!summary) throw new Error("the CI eval checked nothing: see the line above (another run is going, or the day's requests are used up). Run it again later.");
+  if (summary.stopReason === "daily_limit" && lines.length < CI_SAMPLE_SIZE) {
+    console.log(
+      `The day's request cap (${CI_REQUESTS_PER_DAY}, shared with the scheduled extraction) was reached after ${lines.length} of ${CI_SAMPLE_SIZE} listings. ` +
+        "Not a prompt problem: run it again after the daily reset (09:00 in Spain in winter).",
+    );
+  }
   mkdirSync(dirname(values.out), { recursive: true });
   writeFileSync(values.out, lines.map((line) => JSON.stringify(line)).join("\n") + "\n", "utf8");
   const tokens = summary.usage.inputTokens + summary.usage.outputTokens + summary.usage.thinkingTokens;
