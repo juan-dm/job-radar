@@ -580,3 +580,9 @@ One entry per significant decision: what was decided, the options considered, an
 - **Role family is the open problem:** 108 of 124, 3 listings short of the 90% target, and 2 below v2. Dev said 96%, test says 87%: v3's role-family rules were written from dev misses, so dev flattered it. The 2-listing drop is within noise, but v3 didn't fix it either. German listings 76% (16/21), Spain 80% (12/15), Germany 80% (32/40).
 - **Not done:** no v3 rules taken from the test misses (same rule as for v2). The target is unchanged.
 - **Open:** whether production moves to v3, and how to get role family over 90% honestly (see the stop summary).
+
+### 2026-12-19: Production moves to prompt v3
+- **Decision:** `PROMPT_VERSION` in `lib/extract/config.ts` is now `v3` (Juan's call, after a clean health check: crawl and extraction both 0 failures). The scheduled extraction re-reads the 326 jobs v2 read, about 60 a run, as part of its normal queue; `job_extractions` keeps both versions' rows (primary key: job, prompt version), so v2's answers stay.
+- **Why:** v3 is better on test in 5 of 7 fields (stack +12 points, languages +4), 2 listings worse on role family (within noise), and it reads job 6014. Free tier, $0.
+- **Watch:** the `/back-to-work` extraction numbers over the next 2 days: "To read" should fall from 326 to 0, `jobs_failed_24h` stay near 0.
+- **Effect on evals:** the sampler's pool is "jobs production's prompt has read", so right after the switch it is empty until the re-reads finish. A new dev set must be drawn from v2's rows (an option for `sample`, below).

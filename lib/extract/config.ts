@@ -16,7 +16,7 @@ export const MODEL = "gemini-3.5-flash-lite";
 export const THINKING_LEVEL = "low";
 
 /** The folder in lib/extract/prompts/ holding the instructions and output schema. */
-export const PROMPT_VERSION = "v2";
+export const PROMPT_VERSION = "v3";
 
 /**
  * Free tier: nothing to pay, so cost_usd is 0. list_cost_usd still
