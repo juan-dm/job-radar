@@ -146,7 +146,8 @@ def render(result: dict[str, dict], prompt: str, split: str, labels: list[dict])
     lines += [
         "",
         f"Target (build plan): at least {round(100 * TARGET)}% on level and role family. "
-        + ("Met." if len(met) == len(TARGET_FIELDS) else f"Met on: {', '.join(FIELD_NAMES[f] for f in met) or 'neither'}."),
+        + ("Met." if len(met) == len(TARGET_FIELDS) else f"Met on: {', '.join(FIELD_NAMES[f] for f in met) or 'neither'}.")
+        + ("" if split == "test" else " A dev set is for comparing prompts: the target counts on the test set."),
         "",
         "## By listing language and by country",
         "",

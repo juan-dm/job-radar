@@ -79,7 +79,7 @@ async function main() {
   if (command !== "sample" && command !== "export" && command !== "answers" && command !== "run") {
     throw new Error(
       "Usage: npm run eval -- sample [--dry-run] [--list] [--replace]  |  npm run eval -- export  |  " +
-        "npm run eval -- answers [--prompt v3]  |  npm run eval -- run --prompt v3 --split dev|test [--limit N] [--dry-run]",
+        "npm run eval -- answers [--prompt v3]  |  npm run eval -- run --prompt v3 --split dev|dev2|test [--limit N] [--dry-run]",
     );
   }
 
@@ -444,13 +444,9 @@ async function exportListings(db: SupabaseClient) {
  */
 async function evalRun(db: SupabaseClient, values: { prompt?: string; split?: string; limit?: string; "dry-run"?: boolean }) {
   if (!values.prompt) throw new Error("run needs --prompt, e.g. --prompt v3");
-  if (values.prompt === PROMPT_VERSION) {
-    // Rereading would spend requests, and mergeAnswers would put the new answers over production's.
-    throw new Error(`${PROMPT_VERSION} is production's prompt: its answers are stored already (npm run eval -- answers)`);
-  }
   const problem = frozenProblem(values.prompt);
   if (problem) throw new Error(problem);
-  if (values.split !== "dev" && values.split !== "test") throw new Error("run needs --split dev or --split test");
+  if (values.split !== "dev" && values.split !== "dev2" && values.split !== "test") throw new Error("run needs --split dev, dev2 or test");
   const limit = values.limit === undefined ? undefined : Number(values.limit);
   if (limit !== undefined && !(Number.isInteger(limit) && limit > 0)) throw new Error("--limit takes a whole number above 0");
   const options = { promptVersion: values.prompt, split: values.split as Split, limit, log: (line: string) => console.log(line) };

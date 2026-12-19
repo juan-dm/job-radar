@@ -247,19 +247,29 @@ async function loadEvalListings(db: SupabaseClient, split: Split): Promise<EvalL
   }));
 }
 
-/** Listing id → the description hash its stored answer read, for this prompt and model. */
+/**
+ * Listing id → the description hash its stored answer read, for this prompt
+ * and model: eval answers, and production's own (job_extractions). The
+ * second matters when this prompt is production's and has only read part of
+ * the jobs so far: a listing production answered on this text isn't read again.
+ */
 async function answeredHashes(db: SupabaseClient, promptVersion: string): Promise<Map<number, string>> {
-  const rows = await readAll<{ job_id: number; description_hash: string }>("reading eval_answers", (from, to) =>
-    db
-      .from("eval_answers")
-      .select("job_id, description_hash")
-      .eq("prompt_version", promptVersion)
-      .eq("provider", PROVIDER)
-      .eq("model", MODEL)
-      .order("job_id")
-      .range(from, to),
-  );
-  return new Map(rows.map((row) => [row.job_id, row.description_hash]));
+  const answered = new Map<number, string>();
+  const tables = ["job_extractions", "eval_answers"] as const; // eval last: its row wins
+  for (const table of tables) {
+    const rows = await readAll<{ job_id: number; description_hash: string | null }>(`reading ${table}`, (from, to) =>
+      db
+        .from(table)
+        .select("job_id, description_hash")
+        .eq("prompt_version", promptVersion)
+        .eq("provider", PROVIDER)
+        .eq("model", MODEL)
+        .order("job_id")
+        .range(from, to),
+    );
+    for (const row of rows) if (row.description_hash) answered.set(row.job_id, row.description_hash);
+  }
+  return answered;
 }
 
 /** Stores one listing's answer, or why there's none. Reading it again replaces the row. */

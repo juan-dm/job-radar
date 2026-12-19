@@ -2,8 +2,8 @@
 
 Source of truth for where the build is. Updated by `/wrap-up` at the end of every session.
 
-**Last updated:** 19 Dec 2026 (late night)
-**Current step:** 5 (evals), with step 3 (crawler) still watched to 20 Dec. Step 4 (AI extraction) is done (18 Dec), with one known gap: job 6014 (below). Step 2 is done for now: 188 companies, 159 with verified boards. The next growth is in Aug–Sep 2027, when internships are posted. Step 1 is done.
+**Last updated:** 19 Dec 2026 (afternoon, after the dev2 attempt)
+**Current step:** 6 (public site), not started. Step 5 (evals) is done with one known gap: role family 87% on test, under the 90% target (below). Step 3 (crawler) is still watched to 20 Dec. Step 4 is done. Step 2 is done for now (188 companies, 159 with verified boards; next growth Aug–Sep 2027). Step 1 is done.
 
 ## Done
 - Step 1, 20–21 Nov:
@@ -143,12 +143,21 @@ Source of truth for where the build is. Updated by `/wrap-up` at the end of ever
 - 19 Dec, late night: commit 4, `npm run eval -- run` (decisions.md, "Evals: eval runs and their own answers table"). New table `eval_answers` (migration applied to the live database), eval runs logged in `extraction_runs` with trigger `eval`, stop at 350 requests used that day. `answers --prompt` merges eval and production answers; v2's file re-exported identical. 379 tests pass; lint and type check clean. No Gemini request yet: the first real run is prompt v3 on dev.
 - 19 Dec, late night: commit 5, the README's eval results: v2 on test, by language and country with counts and the under-20 groups marked, how the labels were made (no hand check on test) and how to rerun.
 
+- 19 Dec, afternoon: prompt v3 to production, dev2, step 5 closed (decisions.md, five entries from "Autonomy section" to "v3 on dev2"):
+  - New working rules (Juan): Autonomy section in CLAUDE.md (decide alone when decisions.md or the build plan point the way; stop only for money, production-schema changes, anything public, "Done when" changes, or product-changing choices). Additive changes to the private eval tables need no approval. Haiku `runner` agent for tests/lint/build/git; `code-reviewer` on Sonnet. No hint mode.
+  - Prompt v3 (frozen, `lib/extract/prompts/v3/`): the guide's 10 [beyond v2] rules and the dev misses only; a full start date is cut to `YYYY-MM` in `tidy()`, so the database check is untouched. **v3 on test:** level 95%, role family 87% (v2 89%), cities 98%, languages 95%, stack 81% (69%), grad years 99%, visa 100%; README table has both columns.
+  - **Production on v3** (`config.ts`, pushed `4ca75a9`). The scheduled extraction re-reads the 326 jobs v2 read, about 40–60 a run; v2's rows stay. First v3 run (21): 39 jobs, 0 failed, stopped on `time_limit` as designed; 56 v3 rows, 0 error rows.
+  - **dev2** (49 listings outside the first 174, labelled blind by 5 Claude subagents; migration `20261219150000` allows split `dev2`): v3 scores role family 94%, with none of its 3 misses on the other vs growth_gtm boundary that causes 7 of the 16 test misses. Nothing to tighten from, so **no v4**; role family is a known gap.
+  - Pushed through `eed4650`, then `4ca75a9`; `6d19727` and the later commits are local until pushed.
+
 ## Known gaps
-- **Job 6014** (Deliveroo, Graduate Product Designer 2027, London): open, and still an error row from 17 Dec. The model wrote the start date as a full date twice, which the schema refuses. Fix in prompt v3 (accept a full date, keep the month), the first change the step 5 evals measure.
+- **Role family on test: 87% (108/124), target 90%** (3 listings short). v3 was tuned on dev; dev2 (94%) didn't show the other vs growth_gtm boundary that causes 7 of the 16 test misses. Not fixed, not hidden: the README says so. Retest with the 250-listing sample in Aug–Sep 2027.
+- **Job 6014** is fixed by v3 (read on 19 Dec with the start date cut to `YYYY-MM`); it counted as a gap under v2 only.
 
 ## Next action
-1. **Prompt v3 on dev** with `npm run eval -- run --prompt v3 --split dev` (about 65–85 requests). Only from the labelling guide's 10 [beyond v2] rules and the misses found on dev (job 6014's date; "right to work" as visa `no`, jobs 4671 and 6560; a talent pool as `other`, 5428; a start year isn't a graduation year, 2267). **Nothing from the test set's misses:** they were looked at on 19 Dec (stack breakdown, role family's `growth_gtm` for `other`), and rules taken from them would raise v3's test score without making it better.
-2. Step 5 (evals), plan agreed 18 Dec (decisions.md, "Evals"): 174 listings frozen in `eval_listings` (at most 5 per company in a country; GB 28, ES 25, NL 21, DE 50 with 25 in German, FR 50 with 17 in French), 250 in Aug–Sep 2027. Dev 50 / test 124. Label fields: level, role family, cities, languages, stack, plus grad year and visa as quick fields; deadline dropped (v2 found one in 2 of 325 jobs and none of the 174). Labels and results in git. Commits: 1 migration + sample, 2 labelling guide + `label.py`, 3 `score.py` (v2 baseline on dev), then the test set's labels and v2's test baseline (done 19 Dec), 4 `eval run` (done 19 Dec), 5 README table (done 19 Dec), then prompt v3, then the GitHub Action (dev set on a prompt change).
+1. **Step 6, public site, not started.** First stops, all Juan's: buying the domain (money); whether Gemini's terms allow showing extracted fields on a public site (EEA/UK "Paid Services only", decisions.md; if the answer is "paid tier", that is money too); and the public pages' database access (public read of `jobs` and `job_extractions` means row-level-security policies on production tables). Safe to do first without asking: re-read Gemini's terms and report, check search volumes for Germany, France and the Netherlands, and write the page plan (role × city, per company; filters; sort by deadline) in plain words with the files to create.
+2. **Production's re-read of v3:** "To read" should fall from 326 to 0 over about two days (about 40–60 a run, 8 runs a day). Check `/back-to-work`'s extraction numbers: `jobs_failed_24h` near 0, no failed runs. v3 error rows: 0 so far.
+2b. **Step 5 leftover:** the GitHub Action that runs the dev set on a prompt change (needs the Supabase secret key and Gemini key as GitHub secrets: Juan's call). Until then, rerun by hand: `npm run extract -- --freeze --prompt vN`, `npm run eval -- run --prompt vN --split dev`, `python3 evals/score.py --prompt vN`; test only for a version that ships.
 3. Step 3:
    1. **Watch 3 days of runs** (to 20 Dec) with `/back-to-work`'s crawl-health check: `last_scheduled_run` under 1 hour old, and `failed_runs_24h` and `boards_not_read_26h` at 0. Step 3 is done when the crawl runs daily without you and closed jobs disappear within 24 h.
    2. After the Personio boards' next scheduled crawl (around 13:00 UTC on 18 Dec, the first with the page reader on Vercel), check `boards_failed` stayed 0.

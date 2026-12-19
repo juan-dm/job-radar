@@ -14,7 +14,7 @@ Accuracy is the share of listings where the whole field matches the label. For t
 | Grad years | 96% (48/50) |  |  |
 | Visa | 94% (47/50) |  |  |
 
-Target (build plan): at least 90% on level and role family. Met.
+Target (build plan): at least 90% on level and role family. Met. A dev set is for comparing prompts: the target counts on the test set.
 
 ## By listing language and by country
 
