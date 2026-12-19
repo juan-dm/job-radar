@@ -91,6 +91,16 @@ export function fixedSample<T>(listings: T[], size: number): T[] {
   return Array.from({ length: size }, (_, i) => listings[Math.floor((i * listings.length) / size)]);
 }
 
+/**
+ * Whether the CI eval should end as skipped (a warning, a passing job) because the day's
+ * request cap kept it from reading the sample: the cap was already used up before it
+ * started, or the run hit the daily limit before answering every sampled listing.
+ * Not a prompt problem, so not a failure. Anything else that stops it still fails.
+ */
+export function ciSkipped(input: { usedBefore: number; cap: number; stopReason: string | null; answered: number; sample: number }): boolean {
+  return input.usedBefore >= input.cap || (input.stopReason === "daily_limit" && input.answered < input.sample);
+}
+
 /** The answer line for a listing: the fields, or empty fields with the error for a failed read. */
 export function answerLine(promptVersion: string, listing: EvalListing, result: Extraction): AnswerLine {
   const fields = result.ok ? result.fields : NO_FIELDS;

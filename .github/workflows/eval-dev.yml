@@ -56,12 +56,15 @@ jobs:
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: npm run eval -- export
       - name: Read the sample with production's prompt
+        id: read
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: npm run eval -- run --ci --out evals/data/answers-ci.jsonl
+      # Skipped when the day's request cap kept the sample from being read (a warning, not a failure).
       - name: Score it
+        if: steps.read.outputs.skipped != 'true'
         run: >
           python3 evals/score.py --split dev --prompt ci --answers evals/data/answers-ci.jsonl
           --sample --min-answered 15 --min-score 0.8 --out "$RUNNER_TEMP/ci-dev.md"

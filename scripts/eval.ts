@@ -30,13 +30,13 @@
  * Needs NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SECRET_KEY in .env.local, and
  * GEMINI_API_KEY for `run`. The keys are only read here, never printed.
  */
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { loadEnvFile } from "node:process";
 import { parseArgs } from "node:util";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { chunks, readAll, throwIf } from "../lib/crawler/store";
-import { CI_REQUESTS_PER_DAY, CI_SAMPLE_SIZE, mergeAnswers, planEval, runEval, type AnswerLine, type Split } from "../lib/eval/run";
+import { CI_REQUESTS_PER_DAY, CI_SAMPLE_SIZE, ciSkipped, mergeAnswers, planEval, runEval, type AnswerLine, type Split } from "../lib/eval/run";
 import { guessLanguage, pickExtra, pickSample, COUNTRIES, LANGUAGES, PER_COMPANY, type Language, type Picked } from "../lib/eval/sample";
 import { MODEL, PROMPT_VERSION, PROVIDER } from "../lib/extract/config";
 import { listingText } from "../lib/extract/extract";
@@ -491,26 +491,32 @@ async function evalRun(
  * fixed sample of the dev set with production's prompt, and writes the answers to a
  * file instead of eval_answers, so the stored baseline answers are never replaced.
  * Stops at CI_REQUESTS_PER_DAY requests used that day, counting every run, so the
- * scheduled extraction keeps the rest of the free day. Fails if nothing was read.
+ * scheduled extraction keeps the rest of the free day. When that cap stops the run before
+ * the sample is read, it ends as a skip (a warning, a passing job); real errors still fail.
  */
 async function evalCi(db: SupabaseClient, values: { prompt?: string; out?: string }) {
   if (!values.out) throw new Error("--ci needs --out, the file the answers go to");
   const promptVersion = values.prompt ?? PROMPT_VERSION;
   const lines: AnswerLine[] = [];
-  const summary = await runEval(db, {
+  const options = {
     promptVersion,
-    split: "dev",
+    split: "dev" as const,
     sample: CI_SAMPLE_SIZE,
     cap: CI_REQUESTS_PER_DAY,
-    onAnswer: (line) => lines.push(line),
-    log: (line) => console.log(line),
-  });
-  if (!summary) throw new Error("the CI eval checked nothing: see the line above (another run is going, or the day's requests are used up). Run it again later.");
-  if (summary.stopReason === "daily_limit" && lines.length < CI_SAMPLE_SIZE) {
-    console.log(
-      `The day's request cap (${CI_REQUESTS_PER_DAY}, shared with the scheduled extraction) was reached after ${lines.length} of ${CI_SAMPLE_SIZE} listings. ` +
-        "Not a prompt problem: run it again after the daily reset (09:00 in Spain in winter).",
-    );
+    onAnswer: (line: AnswerLine) => lines.push(line),
+    log: (line: string) => console.log(line),
+  };
+  // Look at the day's count first: a used-up cap is a skip, not a failure.
+  const usedBefore = (await planEval(db, options)).usedToday;
+  if (ciSkipped({ usedBefore, cap: CI_REQUESTS_PER_DAY, stopReason: null, answered: 0, sample: CI_SAMPLE_SIZE })) {
+    skipCi(`${usedBefore} requests are used today, the cap is ${CI_REQUESTS_PER_DAY}`);
+    return;
+  }
+  const summary = await runEval(db, options);
+  if (!summary) throw new Error("the CI eval checked nothing: see the line above (another run is going). Run it again later.");
+  if (ciSkipped({ usedBefore, cap: CI_REQUESTS_PER_DAY, stopReason: summary.stopReason, answered: lines.length, sample: CI_SAMPLE_SIZE })) {
+    skipCi(`the cap was reached after ${lines.length} of ${CI_SAMPLE_SIZE} listings`);
+    return;
   }
   mkdirSync(dirname(values.out), { recursive: true });
   writeFileSync(values.out, lines.map((line) => JSON.stringify(line)).join("\n") + "\n", "utf8");
@@ -521,6 +527,22 @@ async function evalCi(db: SupabaseClient, values: { prompt?: string; out?: strin
       (summary.stopReason ? `; stopped: ${summary.stopReason}` : "") +
       `. ${lines.length} answers in ${values.out}.`,
   );
+  setCiOutput("skipped", "false");
+}
+
+/**
+ * The day's request cap kept the eval from reading its sample. Ends the step as a pass with a
+ * warning annotation on the run, and tells the workflow to skip scoring (it would have too
+ * few answers). Not a prompt problem; run it again after the daily reset (09:00 in Spain in winter).
+ */
+function skipCi(why: string) {
+  console.log(`::warning title=eval-dev skipped::quota cap reached, eval not run (${why}). Run it again after the daily reset.`);
+  setCiOutput("skipped", "true");
+}
+
+/** Sets a step output for the workflow (GitHub Actions' GITHUB_OUTPUT file); nothing on your own machine. */
+function setCiOutput(name: string, value: string) {
+  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `${name}=${value}\n`, "utf8");
 }
 
 /** Where `answers` writes the stored answers: one file per prompt version. Gitignored, like the listings. */

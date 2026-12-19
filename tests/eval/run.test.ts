@@ -3,7 +3,7 @@
 // `npm run eval -- run --prompt <version> --split dev --dry-run` instead.
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { fixedSample, mergeAnswers, toRead } from "../../lib/eval/run";
+import { ciSkipped, fixedSample, mergeAnswers, toRead } from "../../lib/eval/run";
 
 describe("toRead", () => {
   const listings = [
@@ -83,5 +83,31 @@ describe("fixedSample", () => {
 
   test("a list no longer than the sample comes back whole", () => {
     assert.deepEqual(fixedSample([1, 2, 3], 20), [1, 2, 3]);
+  });
+});
+
+describe("ciSkipped", () => {
+  const base = { usedBefore: 100, cap: 300, stopReason: null, answered: 20, sample: 20 };
+
+  test("a full sample read under the cap is scored, not skipped", () => {
+    assert.equal(ciSkipped(base), false);
+  });
+
+  test("the cap already used up before the run is a skip", () => {
+    assert.equal(ciSkipped({ ...base, usedBefore: 300, answered: 0 }), true);
+    assert.equal(ciSkipped({ ...base, usedBefore: 298, answered: 0 }), false); // room for the run to start
+  });
+
+  test("the daily limit before the whole sample is read is a skip", () => {
+    assert.equal(ciSkipped({ ...base, stopReason: "daily_limit", answered: 2 }), true);
+  });
+
+  test("other early stops still go on to scoring, which fails on too few answers", () => {
+    assert.equal(ciSkipped({ ...base, stopReason: "rate_limit", answered: 12 }), false);
+    assert.equal(ciSkipped({ ...base, stopReason: "time_limit", answered: 12 }), false);
+  });
+
+  test("the daily limit hit exactly after the last listing is not a skip", () => {
+    assert.equal(ciSkipped({ ...base, stopReason: "daily_limit", answered: 20 }), false);
   });
 });

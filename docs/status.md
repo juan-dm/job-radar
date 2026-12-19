@@ -3,7 +3,7 @@
 Source of truth for where the build is. Updated by `/wrap-up` at the end of every session.
 
 **Last updated:** 19 Dec 2026 (afternoon, after the dev2 attempt)
-**Name and address (19 Dec):** the product is RoleSnipe, live at https://rolesnipe.vercel.app (old address redirects). Repo renamed to `juan-dm/rolesnipe`. Search Console verification tag is live; Juan clicks Verify, then submits `/sitemap.xml`.
+**Name and address (19 Dec):** the product is RoleSnipe, live at https://rolesnipe.vercel.app (old address redirects). Repo renamed to `juan-dm/rolesnipe`. Search Console: verified and `/sitemap.xml` submitted (Juan, 19 Dec).
 **Current step:** 6 (public site), not started. Step 5 (evals) is done with one known gap: role family 87% on test, under the 90% target (below). Step 3 (crawler) is still watched to 20 Dec. Step 4 is done. Step 2 is done for now (188 companies, 159 with verified boards; next growth Aug–Sep 2027). Step 1 is done.
 
 ## Done
@@ -154,7 +154,7 @@ Source of truth for where the build is. Updated by `/wrap-up` at the end of ever
 - 19 Dec, evening: dev-set eval GitHub Action (decisions.md, "Evals: the GitHub Action"):
   - `.github/workflows/eval-dev.yml`: `workflow_dispatch` + push to main on extraction/eval code only. Reads a fixed 20-listing sample of dev with production's prompt (`npm run eval -- run --ci`), scores it (`score.py --sample --min-answered 15 --min-score 0.8`). Secrets `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `GEMINI_API_KEY` set on `juan-dm/rolesnipe` with `gh secret set`. CI stops at 300 requests used that day; no `eval_answers` writes. Read-only DB role not possible (the run logs to `extraction_runs`).
   - First run (`a8b4f06`): everything worked up to the cap guard: 298 requests already used that day by the v3 re-read, so it read 2 of 20 and went red on purpose. **Not yet a green run, so no README badge yet.**
-  - 432 TypeScript tests and 66 Python tests pass; lint and type check clean.
+  - Later 19 Dec: when the day's cap stops the run before the sample is read, the job now ends as a pass with a warning ("quota cap reached, eval not run") instead of red (decisions.md). 437 TypeScript tests pass. **Still no green run that really scored, so no README badge yet:** do the manual run after the 09:00 CET reset.
   - Re-read check, 19 Dec 17:00 UTC: v3 has 56 production rows, 0 errors; 270 still to read. Requests since the 09:00 CET reset: 300 (evals 223, production 71), so the 17:39 UTC run starts with 200 left and the five runs before the next reset can read about 200 of the 270. Draining as planned; finishes after tomorrow's reset.
 
 ## Known gaps
@@ -162,7 +162,7 @@ Source of truth for where the build is. Updated by `/wrap-up` at the end of ever
 - **Job 6014** is fixed by v3 (read on 19 Dec with the start date cut to `YYYY-MM`); it counted as a gap under v2 only.
 
 ## Next action
-1. **Step 6, public site, live and indexable (19 Dec).** Pages, filters, sitemap, canonicals and hard 404 are on main; `INDEXABLE = true`. Open: Juan adds the site to Google Search Console and submits `/sitemap.xml`; "Done when" is pages indexed there. Gemini stays on v3 for extraction; step 8 (match agent) must use a different free model (decisions.md).
+1. **Step 6, public site, live and indexable (19 Dec).** Pages, filters, sitemap, canonicals and hard 404 are on main; `INDEXABLE = true`. Search Console done (19 Dec, Juan): site verified, `/sitemap.xml` submitted. Open: "Done when" is pages indexed there; check the Pages report once Google has crawled. Gemini stays on v3 for extraction; step 8 (match agent) must use a different free model (decisions.md).
 2. **Production's re-read of v3:** "To read" should fall from 326 to 0 over about two days (about 40–60 a run, 8 runs a day). Check `/back-to-work`'s extraction numbers: `jobs_failed_24h` near 0, no failed runs. v3 error rows: 0 so far.
 2b. **Step 5 leftover, nearly done:** the GitHub Action is built; it needs one green run, then add the badge to the README (`![eval-dev](https://github.com/juan-dm/rolesnipe/actions/workflows/eval-dev.yml/badge.svg)`). Run it with `gh workflow run eval-dev.yml -R juan-dm/rolesnipe` once the day's requests are under about 280 (check `extraction_runs`, or after the 09:00 CET reset once the v3 re-read has drained). Rerun by hand otherwise: `npm run extract -- --freeze --prompt vN`, `npm run eval -- run --prompt vN --split dev`, `python3 evals/score.py --prompt vN`; test only for a version that ships.
 3. Step 3:
