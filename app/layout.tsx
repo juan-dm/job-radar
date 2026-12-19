@@ -23,6 +23,8 @@ export const metadata: Metadata = {
   // Not public yet: no search engine may list any page until Juan says "go
   // public". Three layers (this tag, the X-Robots-Tag header in next.config.ts
   // and robots.txt in app/robots.ts), all driven by INDEXABLE (lib/public/site.ts).
+  // Google Search Console ownership check: renders <meta name="google-site-verification">.
+  verification: { google: "xgiU_r40DRBWAXj4XLPnsx7VJk-UVjZoQboS21wG__g" },
   robots: INDEXABLE ? { index: true, follow: true } : { index: false, follow: false },
 };
 
