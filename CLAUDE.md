@@ -41,6 +41,7 @@ If create-next-app refuses because the folder isn't empty, scaffold in a temp fo
 Work through the build plan without asking. This replaces "wait for an OK" in rule 1 above: still explain the plan in plain words and list the files, but then go ahead. Rules 2–6 and the hard rules stay.
 - Decide yourself whenever `docs/decisions.md` or the build plan already points the way. Log every decision you make in `docs/decisions.md`.
 - Use the `runner` agent (Haiku) for mechanical jobs: tests, lint, build, git status/commit/push, and file searches.
+- Run each large task (a feature, an eval run, a review) in a subagent, so the main session's context stays small. Give it a full brief (goal, files, constraints, what to report); it reports back, and the main session checks the result before relying on it.
 - When something breaks, fix it yourself (this replaces rule 4's "hint first") and log the cause and fix in `docs/what-broke.md`.
 - Stop and ask only for:
   1. **No free model is allowed.** The project stays fully free, with no billing. Check each model provider's terms (robots.txt and terms first, as in the hard rules). If the free tier of the current one doesn't allow what we do, find a free alternative whose terms allow it, run it on the dev and dev2 sets, compare it with the current prompt in the README, pick the best that clears its terms and say what and why. Stop only if none is allowed.
