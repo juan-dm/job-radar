@@ -12,7 +12,7 @@
  *   4. the sitemap: lists every page.
  * Then follow the "To go public" list in docs/decisions.md.
  */
-export const INDEXABLE = false;
+export const INDEXABLE = true;
 
 /** The public address, without a trailing slash. Canonical URLs and the sitemap are built from it. */
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://job-radar-beryl-three.vercel.app").replace(/\/+$/, "");
