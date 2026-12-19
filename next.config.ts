@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { INDEXABLE } from "./lib/public/site";
 
 const nextConfig: NextConfig = {
   /* config options here */
@@ -14,9 +15,11 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/api/extract": ["./lib/extract/prompts/**/*"],
   },
-  // Not public yet: tell search engines not to list any page (with the robots
-  // meta tag in app/layout.tsx and app/robots.ts). Remove all three to go public.
+  // Not public yet: tell search engines not to list any page. One of three
+  // layers, all driven by INDEXABLE in lib/public/site.ts (with the robots meta
+  // tag in app/layout.tsx and app/robots.ts).
   async headers() {
+    if (INDEXABLE) return [];
     return [{ source: "/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] }];
   },
   turbopack: {

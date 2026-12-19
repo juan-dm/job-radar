@@ -1,8 +1,9 @@
-// robots.txt. Blocks every crawler until Juan says "go public"; then this
-// file, the meta tag in app/layout.tsx and the header in next.config.ts
-// change together (docs/decisions.md, "Step 6: not indexed yet").
+// robots.txt. Blocks every crawler until Juan says "go public"; the switch is
+// INDEXABLE in lib/public/site.ts (docs/decisions.md, "Step 6: go-public changes prepared").
 import type { MetadataRoute } from "next";
+import { INDEXABLE, SITE_URL } from "../lib/public/site";
 
 export default function robots(): MetadataRoute.Robots {
-  return { rules: { userAgent: "*", disallow: "/" } };
+  if (!INDEXABLE) return { rules: { userAgent: "*", disallow: "/" } };
+  return { rules: { userAgent: "*", allow: "/" }, sitemap: `${SITE_URL}/sitemap.xml` };
 }
