@@ -6,5 +6,9 @@
   "v2": {
     "prompt.md": "7f9f9f0066bf09058772999c08cd3308db1ad67d41f0ab7aa82b0b40fa377044",
     "schema.ts": "fba6495dc52eb11be834312da5ffc6ba339fc3148eee49828db8783cf8b58a87"
+  },
+  "v3": {
+    "prompt.md": "5d717487925f871827d553453cd790d42d30a4dfcf0f21e090a17413623d54aa",
+    "schema.ts": "07eeccfd4d669bfa6fdfd065942a311909976bd9ff6beb861d45a93cc33c941f"
   }
 }
