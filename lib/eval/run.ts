@@ -40,7 +40,7 @@ import {
  */
 export const EVAL_REQUESTS_PER_DAY = 350;
 
-export type Split = "dev" | "test";
+export type Split = "dev" | "dev2" | "test";
 
 /** An eval listing as the model is told it, with its id and the hash of its frozen description. */
 export type EvalListing = Listing & { jobId: number; descriptionHash: string };

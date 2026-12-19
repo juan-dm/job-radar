@@ -43,7 +43,7 @@ Work through the build plan without asking. This replaces "wait for an OK" in ru
 - Use the `runner` agent (Haiku) for mechanical jobs: tests, lint, build, git status/commit/push, and file searches.
 - Stop and ask only for:
   1. Spending money (the Gemini free tier is $0; anything that would charge).
-  2. Changes to the live database schema.
+  2. Changes to the live database schema, except additive changes to the private eval tables (`eval_listings`, `eval_answers`, new eval tables): new columns, new allowed values, new tables. Still ask for changes to production tables, anything that deletes or alters existing data, or anything public.
   3. Anything that makes the site or data public.
   4. Dropping or changing a "Done when" target.
   5. A choice between two options that changes what the product does for users.

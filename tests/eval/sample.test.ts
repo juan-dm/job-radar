@@ -3,7 +3,7 @@
 // `npm run eval -- sample --dry-run` instead.
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { capPerCompany, guessLanguage, pickSample, shareOut, withoutRepeats, type Language, type PoolJob } from "../../lib/eval/sample";
+import { capPerCompany, guessLanguage, pickExtra, pickSample, shareOut, withoutRepeats, type Language, type PoolJob } from "../../lib/eval/sample";
 
 describe("guessLanguage", () => {
   const cases: [Language, string][] = [
@@ -189,5 +189,45 @@ describe("pickSample", () => {
 
   test("jobs outside our 5 countries are left out", () => {
     assert.deepEqual(pickSample(jobs(1, 3, ["US"], "en")), []);
+  });
+});
+
+describe("pickExtra (the second dev set)", () => {
+  const job = (id: number, company: string, countries: string[], language: Language = "en", text = `t${id}`): PoolJob => ({
+    id,
+    countries,
+    language,
+    company,
+    sameTextKey: `${company}\n${text}`,
+  });
+  const pool = [
+    job(1, "a", ["DE"]),
+    job(2, "b", ["DE"]),
+    job(3, "c", ["DE"], "de"),
+    job(4, "d", ["FR"], "fr"),
+    job(5, "a", ["DE"], "en", "t1"), // the same text as job 1, at the same company
+    job(6, "e", ["GB"]),
+    job(7, "f", ["US"]),
+  ];
+
+  test("never picks what is already in the eval set, nor a repeat of its text", () => {
+    const picked = pickExtra(pool, new Set([1, 2]), new Set());
+    assert.deepEqual(picked.map((p) => p.id).sort((a, b) => a - b), [3, 4, 6]);
+  });
+
+  test("a repeat of the text of a closed job (not in the pool) is left out too", () => {
+    const picked = pickExtra(pool, new Set(), new Set(["c\nt3"]));
+    assert.equal(picked.some((p) => p.id === 3), false);
+  });
+
+  test("every pick is dev2, with the country it counts for", () => {
+    const picked = pickExtra(pool, new Set(), new Set());
+    assert.ok(picked.every((p) => p.split === "dev2"));
+    assert.equal(picked.find((p) => p.id === 4)?.country, "FR");
+    assert.equal(picked.some((p) => p.id === 7), false); // outside our countries
+  });
+
+  test("the same pool gives the same pick", () => {
+    assert.deepEqual(pickExtra(pool, new Set([2]), new Set()), pickExtra(pool, new Set([2]), new Set()));
   });
 });

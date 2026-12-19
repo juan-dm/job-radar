@@ -5,6 +5,9 @@
  *      npm run eval -- sample --dry-run --list   (the same, with each listing's title)
  *      npm run eval -- sample                    (pick them and freeze their text in eval_listings)
  *      npm run eval -- sample --replace          (delete the sample and pick again: only before labelling starts)
+ *      npm run eval -- sample --extra dev2 --pool-prompt v2 [--dry-run] [--list]
+ *                                                (add a second dev set of about 50 new listings, drawn from the jobs
+ *                                                 prompt v2 read; touches nothing already in eval_listings)
  *      npm run eval -- export                    (write the frozen listings to evals/data/listings.jsonl for label.py)
  *      npm run eval -- answers                   (write the stored answers for those listings, for label.py --review)
  *      npm run eval -- answers --prompt v3       (the same for another prompt version, for score.py)
@@ -30,7 +33,7 @@ import { parseArgs } from "node:util";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { chunks, readAll, throwIf } from "../lib/crawler/store";
 import { mergeAnswers, planEval, runEval, type Split } from "../lib/eval/run";
-import { guessLanguage, pickSample, COUNTRIES, LANGUAGES, PER_COMPANY, type Language, type Picked } from "../lib/eval/sample";
+import { guessLanguage, pickExtra, pickSample, COUNTRIES, LANGUAGES, PER_COMPANY, type Language, type Picked } from "../lib/eval/sample";
 import { MODEL, PROMPT_VERSION, PROVIDER } from "../lib/extract/config";
 import { listingText } from "../lib/extract/extract";
 import { frozenProblem } from "../lib/extract/prompts";
@@ -65,6 +68,8 @@ async function main() {
       "dry-run": { type: "boolean" },
       list: { type: "boolean" },
       replace: { type: "boolean" },
+      extra: { type: "string" },
+      "pool-prompt": { type: "string" },
       prompt: { type: "string" },
       split: { type: "string" },
       limit: { type: "string" },
@@ -92,7 +97,11 @@ async function main() {
     await evalRun(db, values);
     return;
   }
-  const pool = await loadPool(db);
+  if (values.extra !== undefined) {
+    await sampleExtra(db, values);
+    return;
+  }
+  const pool = await loadPool(db, PROMPT_VERSION);
   const sample = pickSample(
     pool.jobs.map((job) => ({
       ...job,
@@ -120,12 +129,12 @@ async function main() {
  * the pool on purpose: production fails on it too, so the scores count it
  * as a wrong answer rather than hiding it.
  */
-async function loadPool(db: SupabaseClient): Promise<Pool> {
+async function loadPool(db: SupabaseClient, promptVersion: string): Promise<Pool> {
   const read = await readAll<{ job_id: number; description_hash: string | null }>("reading job_extractions", (from, to) =>
     db
       .from("job_extractions")
       .select("job_id, description_hash")
-      .eq("prompt_version", PROMPT_VERSION)
+      .eq("prompt_version", promptVersion)
       .eq("provider", PROVIDER)
       .eq("model", MODEL)
       .order("job_id")
@@ -233,6 +242,88 @@ function report(pool: Pool, sample: Picked[], byId: Map<number, JobText>, list: 
   }
 }
 
+/** One eval_listings row: the job's text as the model is told it, frozen with its hash. */
+function listingRow(picked: Picked, byId: Map<number, JobText>) {
+  const job = byId.get(picked.id);
+  if (!job) throw new Error(`job ${picked.id} is in the sample but not in the pool`);
+  return {
+    job_id: job.id,
+    split: picked.split,
+    country: picked.country,
+    language_guess: picked.language,
+    title: job.title,
+    company: job.company,
+    location: job.location,
+    countries: job.countries,
+    employment_type: job.employment_type,
+    department: job.department,
+    posted_at: job.posted_at,
+    description: job.description,
+    description_hash: job.description_hash,
+    sampled_at: new Date().toISOString(),
+  };
+}
+
+/**
+ * `sample --extra dev2 --pool-prompt v2`: adds the second dev set. The pool
+ * is the jobs an earlier prompt read (production's own is still catching
+ * up after a switch). Nothing already in eval_listings is picked or
+ * changed: rows are only added, so this needs no --replace.
+ */
+async function sampleExtra(db: SupabaseClient, values: { extra?: string; "pool-prompt"?: string; list?: boolean; "dry-run"?: boolean }) {
+  if (values.extra !== "dev2") throw new Error('--extra takes "dev2"');
+  const poolPrompt = values["pool-prompt"];
+  if (!poolPrompt) throw new Error("--extra needs --pool-prompt, e.g. --pool-prompt v2 (the prompt whose answers define the pool)");
+  const have = await readAll<{ job_id: number; split: string }>("reading eval_listings", (from, to) =>
+    db.from("eval_listings").select("job_id, split").order("job_id").range(from, to),
+  );
+  if (have.some((row) => row.split === "dev2")) throw new Error("eval_listings already has a dev2 set; it is made once");
+
+  // Same company and text as a listing already in the eval set, whether that
+  // job's text is the frozen one or has changed since, and even if it closed.
+  const known = await readAll<{ job_id: number; description_hash: string; jobs: { company_id: number; description_hash: string | null } | null }>(
+    "reading eval_listings' jobs",
+    (from, to) =>
+      db.from("eval_listings").select("job_id, description_hash, jobs(company_id, description_hash)").order("job_id").range(from, to),
+  );
+  const excludeTexts = new Set<string>();
+  for (const row of known) {
+    if (!row.jobs) continue;
+    excludeTexts.add(`${row.jobs.company_id}\n${row.description_hash}`);
+    if (row.jobs.description_hash) excludeTexts.add(`${row.jobs.company_id}\n${row.jobs.description_hash}`);
+  }
+
+  const pool = await loadPool(db, poolPrompt);
+  const sample = pickExtra(
+    pool.jobs.map((job) => ({ ...job, company: String(job.company_id), sameTextKey: `${job.company_id}\n${job.description_hash}` })),
+    new Set(have.map((row) => row.job_id)),
+    excludeTexts,
+  );
+  const byId = new Map(pool.jobs.map((job) => [job.id, job]));
+  console.log(`${PROVIDER} ${MODEL}, pool from prompt ${poolPrompt}: ${pool.jobs.length} open jobs read on their current text.`);
+  console.log(`${have.length} listings are in eval_listings already and can't be picked. Picked for dev2: ${sample.length}.\n`);
+  console.log("country  picked  languages (guessed)");
+  for (const country of COUNTRIES) {
+    const picked = sample.filter((job) => job.country === country);
+    const languages = LANGUAGES.map((language) => [language, picked.filter((job) => job.language === language).length] as const)
+      .filter(([, count]) => count > 0)
+      .map(([language, count]) => `${language} ${count}`)
+      .join(", ");
+    console.log(`${country.padEnd(7)}  ${String(picked.length).padStart(6)}  ${languages}`);
+    if (values.list) for (const job of picked) console.log(`           ${job.id} ${byId.get(job.id)?.company} | ${byId.get(job.id)?.title}`);
+  }
+  if (values["dry-run"]) {
+    console.log("\nDry run: nothing written.");
+    return;
+  }
+  const rows = sample.map((picked) => listingRow(picked, byId));
+  for (const piece of chunks(rows, 50)) {
+    const { error } = await db.from("eval_listings").insert(piece);
+    throwIf(error, "saving the dev2 set");
+  }
+  console.log(`\nSaved ${rows.length} listings in eval_listings as dev2.`);
+}
+
 /**
  * Freezes the sample in eval_listings. Refuses to touch an existing one
  * unless asked. With --replace, the new rows are written first (upsert on
@@ -243,6 +334,14 @@ async function save(db: SupabaseClient, sample: Picked[], byId: Map<number, JobT
   const { count, error } = await db.from("eval_listings").select("job_id", { count: "exact", head: true });
   throwIf(error, "counting eval_listings");
   const existing = count ?? 0;
+  if (replace) {
+    const { count: later, error: laterError } = await db
+      .from("eval_listings")
+      .select("job_id", { count: "exact", head: true })
+      .eq("split", "dev2");
+    throwIf(laterError, "counting dev2 listings");
+    if ((later ?? 0) > 0) throw new Error("--replace would delete the dev2 set, which is added after the first sample and is labelled: it only works before labelling starts");
+  }
   if (existing > 0 && !replace) {
     throw new Error(
       `eval_listings already has ${existing} listings. --replace swaps in a new sample: ` +
@@ -250,26 +349,7 @@ async function save(db: SupabaseClient, sample: Picked[], byId: Map<number, JobT
     );
   }
 
-  const rows = sample.map((picked) => {
-    const job = byId.get(picked.id);
-    if (!job) throw new Error(`job ${picked.id} is in the sample but not in the pool`);
-    return {
-      job_id: job.id,
-      split: picked.split,
-      country: picked.country,
-      language_guess: picked.language,
-      title: job.title,
-      company: job.company,
-      location: job.location,
-      countries: job.countries,
-      employment_type: job.employment_type,
-      department: job.department,
-      posted_at: job.posted_at,
-      description: job.description,
-      description_hash: job.description_hash,
-      sampled_at: new Date().toISOString(),
-    };
-  });
+  const rows = sample.map((picked) => listingRow(picked, byId));
   for (const piece of chunks(rows, 50)) {
     const { error: writeError } = await db.from("eval_listings").upsert(piece, { onConflict: "job_id" });
     throwIf(writeError, "saving the sample");
@@ -303,7 +383,7 @@ const LISTINGS_FILE = "evals/data/listings.jsonl";
 async function exportListings(db: SupabaseClient) {
   type Row = {
     job_id: number;
-    split: "dev" | "test";
+    split: "dev" | "dev2" | "test";
     country: (typeof COUNTRIES)[number];
     language_guess: Language;
     title: string;
@@ -326,7 +406,7 @@ async function exportListings(db: SupabaseClient) {
   );
   if (rows.length === 0) throw new Error("eval_listings is empty: run `npm run eval -- sample` first");
 
-  const order = (row: Row) => [row.split === "dev" ? 0 : 1, COUNTRIES.indexOf(row.country), row.job_id];
+  const order = (row: Row) => [["dev", "dev2", "test"].indexOf(row.split), COUNTRIES.indexOf(row.country), row.job_id];
   rows.sort((a, b) => {
     const [x, y] = [order(a), order(b)];
     return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
@@ -353,8 +433,8 @@ async function exportListings(db: SupabaseClient) {
   );
   mkdirSync(dirname(LISTINGS_FILE), { recursive: true });
   writeFileSync(LISTINGS_FILE, `${lines.join("\n")}\n`, "utf8");
-  const dev = rows.filter((row) => row.split === "dev").length;
-  console.log(`Wrote ${rows.length} listings (dev ${dev}, test ${rows.length - dev}) to ${LISTINGS_FILE}. It's gitignored.`);
+  const count = (split: string) => rows.filter((row) => row.split === split).length;
+  console.log(`Wrote ${rows.length} listings (dev ${count("dev")}, dev2 ${count("dev2")}, test ${count("test")}) to ${LISTINGS_FILE}. It's gitignored.`);
 }
 
 /**

@@ -29,7 +29,7 @@ export type Country = (typeof COUNTRIES)[number];
 export const LANGUAGES = ["en", "de", "fr", "es", "nl"] as const;
 export type Language = (typeof LANGUAGES)[number];
 
-export type Split = "dev" | "test";
+export type Split = "dev" | "dev2" | "test";
 
 /** Fewest listings first: a job in two countries counts for the scarcer one. */
 export const COUNTRY_ORDER: Country[] = ["NL", "ES", "GB", "FR", "DE"];
@@ -227,6 +227,61 @@ export function pickSample(
     const dev = splitCountry(chosen, devPerCountry, seed);
     for (const job of [...chosen].sort((a, b) => a.id - b.id)) {
       picked.push({ id: job.id, country, language: job.language, split: dev.has(job.id) ? "dev" : "test" });
+    }
+  }
+  return picked;
+}
+
+/**
+ * The second dev set's plan: about 50 listings, weighted to the countries
+ * whose first sample was cut down by a cap (DE and FR), so most of what is
+ * left unused is there. GB, ES and NL only add what is new since.
+ */
+export const EXTRA_PLAN: Record<Country, CountryPlan> = {
+  GB: { total: 6, ownLanguage: "all" },
+  ES: { total: 5, ownLanguage: "all" },
+  NL: { total: 5, ownLanguage: "all" },
+  DE: { total: 25, ownLanguage: 12 },
+  FR: { total: 17, ownLanguage: "all" },
+};
+
+/** Most listings one company can have in the second dev set (the first sample allowed 5). */
+export const EXTRA_PER_COMPANY = 3;
+
+/** A different seed from the first sample's, so the two don't line up. */
+export const EXTRA_SEED = "eval-dev2-2026-12-19";
+
+/**
+ * The second dev set: every pick is split "dev2". Nothing already in the
+ * eval set can be picked again (`exclude`: their ids), nor a listing with
+ * the same company and text as one that is (`excludeTexts`: their
+ * sameTextKeys, which can include jobs that have closed or changed text
+ * and so aren't in the pool). Sorted by country, then id.
+ */
+export function pickExtra(
+  pool: PoolJob[],
+  exclude: Set<number>,
+  excludeTexts: Set<string>,
+  options: { plan?: Record<Country, CountryPlan>; perCompany?: number; seed?: string } = {},
+): Picked[] {
+  const plan = options.plan ?? EXTRA_PLAN;
+  const perCompany = options.perCompany ?? EXTRA_PER_COMPANY;
+  const seed = options.seed ?? EXTRA_SEED;
+
+  const usedTexts = new Set([...excludeTexts, ...pool.filter((job) => exclude.has(job.id)).map((job) => job.sameTextKey)]);
+  const fresh = pool.filter((job) => !exclude.has(job.id) && !usedTexts.has(job.sameTextKey));
+
+  const byCountry = new Map<Country, PoolJob[]>(COUNTRIES.map((country) => [country, []]));
+  for (const job of withoutRepeats(fresh)) {
+    const country = countryOf(job);
+    if (country) byCountry.get(country)?.push(job);
+  }
+
+  const picked: Picked[] = [];
+  for (const country of COUNTRIES) {
+    const capped = capPerCompany(byCountry.get(country) ?? [], country, perCompany, seed);
+    for (const job of [...pickCountry(capped, country, plan[country], seed)].sort((a, b) => a.id - b.id)) {
+      picked.push({ id: job.id, country, language: job.language, split: "dev2" });
     }
   }
   return picked;

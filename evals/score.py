@@ -180,7 +180,7 @@ def render(result: dict[str, dict], prompt: str, split: str, labels: list[dict])
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Score a prompt's stored answers against the eval labels.")
-    parser.add_argument("--split", choices=["dev", "test"], default="dev")
+    parser.add_argument("--split", choices=["dev", "dev2", "test"], default="dev")
     parser.add_argument("--prompt", default="v2", help="prompt version whose answers to score (default v2)")
     args = parser.parse_args()
     if hasattr(sys.stdout, "reconfigure"):

@@ -763,7 +763,7 @@ def run_review(listings: list[dict], labels: dict[int, dict], answers: dict[int,
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Label the eval listings, or review Claude's labels. Rules: evals/labelling-guide.md")
-    parser.add_argument("--split", choices=["dev", "test"], help="label, or with --review check, only this set")
+    parser.add_argument("--split", choices=["dev", "dev2", "test"], help="label, or with --review check, only this set")
     parser.add_argument("--job", type=int, help="label this listing, even if it has a label already")
     parser.add_argument("--review", action="store_true", help=f"check Claude's labels where they disagree with {REVIEW_AGAINST}")
     parser.add_argument("--summary", action="store_true", help="with --review: counts and progress, asks nothing")
