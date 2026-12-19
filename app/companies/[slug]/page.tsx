@@ -22,9 +22,10 @@ export async function generateMetadata({ params }: PageProps<"/companies/[slug]"
 export default async function CompanyPage({ params, searchParams }: PageProps<"/companies/[slug]">) {
   const company = await getCompany((await params).slug);
   if (!company) notFound();
-  const jobs = earlyCareer(await getPublicJobs()).filter((job) => job.company_id === company.id);
-  // Same rule as proxy.ts and the sitemap: a company page exists only while it has early-career jobs.
-  if (jobs.length === 0) notFound();
+  const companyJobs = (await getPublicJobs()).filter((job) => job.company_id === company.id);
+  const jobs = earlyCareer(companyJobs);
+  const otherRoles = companyJobs.length - jobs.length;
+  // Same rule as proxy.ts: a company in our list always has a page (200). Only the sitemap skips the empty ones.
   const website = safeHttpUrl(company.website);
 
   return (
@@ -44,10 +45,23 @@ export default async function CompanyPage({ params, searchParams }: PageProps<"/
           )}
         </p>
       </div>
-      <StatsPanel stats={statsOf(jobs)} />
-      <Suspense fallback={<p className="text-sm opacity-70">Loading jobs…</p>}>
-        <JobsView jobs={jobs} searchParams={searchParams} path={`/companies/${company.slug}`} showCompany={false} />
-      </Suspense>
+      {jobs.length === 0 ? (
+        <div>
+          <p>No open early-career roles right now.</p>
+          {otherRoles > 0 && (
+            <p className="mt-1 text-sm opacity-70">
+              {`It has ${otherRoles} other open ${otherRoles === 1 ? "role" : "roles"} that ${otherRoles === 1 ? "isn't" : "aren't"} an internship, graduate or junior role.`}
+            </p>
+          )}
+        </div>
+      ) : (
+        <>
+          <StatsPanel stats={statsOf(jobs)} />
+          <Suspense fallback={<p className="text-sm opacity-70">Loading jobs…</p>}>
+            <JobsView jobs={jobs} searchParams={searchParams} path={`/companies/${company.slug}`} showCompany={false} />
+          </Suspense>
+        </>
+      )}
     </main>
   );
 }
