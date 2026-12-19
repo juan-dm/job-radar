@@ -574,3 +574,9 @@ One entry per significant decision: what was decided, the options considered, an
 - **Result (50 listings, run 19, 53 requests, $0; paid tier would be $0.0758):** level 96% (v2 96%), role family 96% (92%), cities 96% (90%), languages 98% (92%), stack 72% (60%; precision 93%, recall 86%), grad years 98% (96%), visa 98% (94%). Job 6014 reads now (0 failed reads): the "year and month only" line was enough, and the schema's full-date fallback wasn't needed. Every miss: `evals/results/v3-dev.md`.
 - **How to read it:** the rules came from dev misses, so part of this gain is built in. Dev picks between prompts; only the test set says how good v3 is. v3 was frozen before this run and not changed after it.
 - **Next:** run v3 once on test (the repo rule: rerun the evals after any prompt change), then decide whether production moves to v3.
+
+### 2026-12-19: Evals: prompt v3 on test
+- **Result (124 listings, run 20, 126 requests, $0):** level 95% (v2 94%), role family 87% (89%), cities 98% (96%), languages 95% (91%), stack 81% (69%; precision 96%, recall 83%), grad years 99% (98%), visa 100% (99%). 0 failed reads. Every miss: `evals/results/v3-test.md`. v3 is added to the README table; the by-language and by-country tables there are still v2's.
+- **Role family is the open problem:** 108 of 124, 3 listings short of the 90% target, and 2 below v2. Dev said 96%, test says 87%: v3's role-family rules were written from dev misses, so dev flattered it. The 2-listing drop is within noise, but v3 didn't fix it either. German listings 76% (16/21), Spain 80% (12/15), Germany 80% (32/40).
+- **Not done:** no v3 rules taken from the test misses (same rule as for v2). The target is unchanged.
+- **Open:** whether production moves to v3, and how to get role family over 90% honestly (see the stop summary).

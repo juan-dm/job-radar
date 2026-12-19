@@ -8,17 +8,17 @@ Early-career tech job radar for the UK, Spain, Germany, France and the Netherlan
 
 The AI agent reads each listing and fills in fields. This table scores those fields against reference labels on a fixed test set: 124 listings in the five countries, with their text frozen so every prompt and model reads the same thing.
 
-| Field | Prompt v2 (Gemini 3.5 Flash-Lite) |
-|---|---|
-| Level (intern, graduate, junior, other) | 94% (117/124) |
-| Role family | 89% (110/124) |
-| Cities | 96% (119/124) |
-| Languages required | 91% (113/124) |
-| Stack | 69% (86/124) |
-| Graduation years | 98% (122/124) |
-| Visa sponsorship | 99% (123/124) |
+| Field | Prompt v2 (Gemini 3.5 Flash-Lite) | Prompt v3 (same model) |
+|---|---|---|
+| Level (intern, graduate, junior, other) | 94% (117/124) | 95% (118/124) |
+| Role family | 89% (110/124) | 87% (108/124) |
+| Cities | 96% (119/124) | 98% (121/124) |
+| Languages required | 91% (113/124) | 95% (118/124) |
+| Stack | 69% (86/124) | 81% (100/124) |
+| Graduation years | 98% (122/124) | 99% (123/124) |
+| Visa sponsorship | 99% (123/124) | 100% (124/124) |
 
-A listing counts as right only when the whole field matches (for lists, the same items). The stack isn't filtered: office tools and other items the guide leaves out (Excel, Slack, LinkedIn) count against the model. Target: 90% on level and role family; role family is 2 listings short. Item-level precision and recall, and every miss: [`evals/results/v2-test.md`](evals/results/v2-test.md).
+A listing counts as right only when the whole field matches (for lists, the same items). The stack isn't filtered: office tools and other items the guide leaves out (Excel, Slack, LinkedIn) count against the model. Target: 90% on level and role family; role family is short with both prompts (v2 by 2 listings, v3 by 3). Prompt v3's rules came from the labelling guide and from misses on the 50-listing dev set, none from the test set; its dev score rose more (role family 92% to 96%) than its test score, which is the gap to expect from tuning on dev. Item-level precision and recall, and every miss: [`evals/results/v2-test.md`](evals/results/v2-test.md), [`evals/results/v3-test.md`](evals/results/v3-test.md).
 
 **By the language the listing is written in, and by country.** Groups under 20 listings are marked *too small*: one listing moves their score by more than 5 points, so they can't be compared. No listing in the sample is written in Spanish or Dutch, so those two languages aren't tested yet.
 
