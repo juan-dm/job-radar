@@ -155,6 +155,7 @@ Source of truth for where the build is. Updated by `/wrap-up` at the end of ever
   - `.github/workflows/eval-dev.yml`: `workflow_dispatch` + push to main on extraction/eval code only. Reads a fixed 20-listing sample of dev with production's prompt (`npm run eval -- run --ci`), scores it (`score.py --sample --min-answered 15 --min-score 0.8`). Secrets `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `GEMINI_API_KEY` set on `juan-dm/rolesnipe` with `gh secret set`. CI stops at 300 requests used that day; no `eval_answers` writes. Read-only DB role not possible (the run logs to `extraction_runs`).
   - First run (`a8b4f06`): everything worked up to the cap guard: 298 requests already used that day by the v3 re-read, so it read 2 of 20 and went red on purpose. **Not yet a green run, so no README badge yet.**
   - 432 TypeScript tests and 66 Python tests pass; lint and type check clean.
+  - Re-read check, 19 Dec 17:00 UTC: v3 has 56 production rows, 0 errors; 270 still to read. Requests since the 09:00 CET reset: 300 (evals 223, production 71), so the 17:39 UTC run starts with 200 left and the five runs before the next reset can read about 200 of the 270. Draining as planned; finishes after tomorrow's reset.
 
 ## Known gaps
 - **Role family on test: 87% (108/124), target 90%** (3 listings short). v3 was tuned on dev; dev2 (94%) didn't show the other vs growth_gtm boundary that causes 7 of the 16 test misses. Not fixed, not hidden: the README says so. Retest with the 250-listing sample in Aug–Sep 2027.
