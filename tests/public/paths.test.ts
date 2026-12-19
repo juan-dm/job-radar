@@ -53,14 +53,25 @@ describe("page lists", () => {
   });
 });
 
+const known = ["acme", "beta", "empty-co"]; // empty-co is in the companies table but has no shown jobs
+
 describe("pathExists", () => {
   test("known and unknown addresses", () => {
-    assert.equal(pathExists("/jobs/data", jobs), true);
-    assert.equal(pathExists("/jobs/nope", jobs), false);
-    assert.equal(pathExists("/jobs/data/berlin", jobs), true);
-    assert.equal(pathExists("/jobs/data/london", jobs), false); // London has only swe jobs
-    assert.equal(pathExists("/jobs/nope/london", jobs), false);
-    assert.equal(pathExists("/companies/beta", jobs), true);
-    assert.equal(pathExists("/companies/ghost", jobs), false);
+    assert.equal(pathExists("/jobs/data", jobs, known), true);
+    assert.equal(pathExists("/jobs/nope", jobs, known), false);
+    assert.equal(pathExists("/jobs/data/berlin", jobs, known), true);
+    assert.equal(pathExists("/jobs/data/london", jobs, known), false); // London has only swe jobs
+    assert.equal(pathExists("/jobs/nope/london", jobs, known), false);
+    assert.equal(pathExists("/companies/beta", jobs, known), true);
+    assert.equal(pathExists("/companies/ghost", jobs, known), false);
+  });
+  test("a known company without jobs exists (200); an unknown one does not (404)", () => {
+    assert.equal(pathExists("/companies/empty-co", jobs, known), true);
+    assert.equal(pathExists("/companies/empty-co/", jobs, known), true);
+    assert.equal(pathExists("/companies/ghost", jobs, known), false);
+  });
+  test("the sitemap leaves the empty company out", () => {
+    assert.ok(!sitemapPaths(jobs).includes("/companies/empty-co"));
+    assert.ok(!companySlugsOf(jobs).includes("empty-co"));
   });
 });

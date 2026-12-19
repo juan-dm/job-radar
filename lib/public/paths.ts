@@ -17,7 +17,12 @@ export function roleCityParamsOf(jobs: PublicJob[]): { role: string; city: strin
   );
 }
 
-/** Every company page that has at least one job. */
+/**
+ * Company slugs for the sitemap: only companies with at least one shown job.
+ * A known company with none still has a page (HTTP 200, "No open early-career
+ * roles right now"), but we don't advertise an empty page to Google. The 404
+ * rule is different: see pathExists.
+ */
 export function companySlugsOf(jobs: PublicJob[]): string[] {
   return [...new Set(jobs.map((job) => job.company_slug))];
 }
@@ -44,13 +49,19 @@ export function absoluteUrl(siteUrl: string, path: string): string {
   return siteUrl.replace(/\/+$/, "") + canonicalPath(path);
 }
 
-/** Does this request path name a page that exists? Only called for /jobs/<role>, /jobs/<role>/<city> and /companies/<slug>. */
-export function pathExists(pathname: string, jobs: PublicJob[]): boolean {
+/**
+ * Does this request path name a page that exists? Only called for /jobs/<role>,
+ * /jobs/<role>/<city> and /companies/<slug>. `jobs` are the shown jobs;
+ * `knownCompanySlugs` is every slug in the companies table: a company in our
+ * list has a real page even while it has no open early-career roles (only an
+ * unknown slug is a 404).
+ */
+export function pathExists(pathname: string, jobs: PublicJob[], knownCompanySlugs: string[]): boolean {
   const parts = canonicalPath(pathname).split("/").filter(Boolean);
   if (parts[0] === "jobs" && parts.length === 2) return ROLES.some((role) => role.slug === parts[1]);
   if (parts[0] === "jobs" && parts.length === 3) {
     return roleCityParamsOf(jobs).some(({ role, city }) => role === parts[1] && city === parts[2]);
   }
-  if (parts[0] === "companies" && parts.length === 2) return companySlugsOf(jobs).includes(parts[1]);
+  if (parts[0] === "companies" && parts.length === 2) return knownCompanySlugs.includes(parts[1]);
   return true;
 }
