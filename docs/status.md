@@ -183,6 +183,7 @@ Source of truth for where the build is. Updated by `/wrap-up` at the end of ever
 - Nothing.
 
 ## Before step 6
-- Buy the domain.
-- Read Gemini's terms again (EEA/UK "Paid Services only" for API clients made available to users: decisions.md).
-- Check search volumes for Germany, France and the Netherlands.
+- Domain: not now. Build on `job-radar-beryl-three.vercel.app` (Juan's call, 19 Dec); buy one later.
+- Gemini's terms: re-read on 19 Dec (decisions.md, "Step 6: Gemini's terms"). Carried on with the free tier; the reading has some doubt.
+- Search volumes for Germany, France and the Netherlands: still to check (WordStream).
+- Every page is `noindex` and `robots.txt` blocks crawlers until Juan says "go public".

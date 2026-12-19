@@ -41,13 +41,14 @@ If create-next-app refuses because the folder isn't empty, scaffold in a temp fo
 Work through the build plan without asking. This replaces "wait for an OK" in rule 1 above: still explain the plan in plain words and list the files, but then go ahead. Rules 2–6 and the hard rules stay.
 - Decide yourself whenever `docs/decisions.md` or the build plan already points the way. Log every decision you make in `docs/decisions.md`.
 - Use the `runner` agent (Haiku) for mechanical jobs: tests, lint, build, git status/commit/push, and file searches.
-- Stop and ask only for:
-  1. Spending money (the Gemini free tier is $0; anything that would charge).
-  2. Changes to the live database schema, except additive changes to the private eval tables (`eval_listings`, `eval_answers`, new eval tables): new columns, new allowed values, new tables. Still ask for changes to production tables, anything that deletes or alters existing data, or anything public.
-  3. Anything that makes the site or data public.
-  4. Dropping or changing a "Done when" target.
-  5. A choice between two options that changes what the product does for users.
 - When something breaks, fix it yourself (this replaces rule 4's "hint first") and log the cause and fix in `docs/what-broke.md`.
+- Stop and ask only for:
+  1. **No free model is allowed.** The project stays fully free, with no billing. Check each model provider's terms (robots.txt and terms first, as in the hard rules). If the free tier of the current one doesn't allow what we do, find a free alternative whose terms allow it, run it on the dev and dev2 sets, compare it with the current prompt in the README, pick the best that clears its terms and say what and why. Stop only if none is allowed.
+  2. **"Go public".** Until Juan says it, every page is `noindex` and `robots.txt` blocks all crawlers. No domain is bought for now: build on the `vercel.app` address.
+  3. **A missed "Done when" target,** or any change to one.
+  4. A change to a production table that deletes or alters existing data. Additive changes to the private eval tables need no approval.
+- Already approved, don't ask again: read-only public access to the data through a view or RLS policies that expose only the columns the pages need (never job descriptions); the free tier for the batch extraction job.
+- Checkpoint in step 6: when the first role × city page, company page and filters work, stop and send Juan the preview link.
 - At each stop, give a 5-line summary: what's done, the decision needed, your recommendation.
 
 ## Commands
