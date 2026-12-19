@@ -14,6 +14,11 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/api/extract": ["./lib/extract/prompts/**/*"],
   },
+  // Not public yet: tell search engines not to list any page (with the robots
+  // meta tag in app/layout.tsx and app/robots.ts). Remove all three to go public.
+  async headers() {
+    return [{ source: "/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] }];
+  },
   turbopack: {
     rules: {
       "*.css": {
