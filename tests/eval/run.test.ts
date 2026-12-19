@@ -3,7 +3,7 @@
 // `npm run eval -- run --prompt <version> --split dev --dry-run` instead.
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { mergeAnswers, toRead } from "../../lib/eval/run";
+import { fixedSample, mergeAnswers, toRead } from "../../lib/eval/run";
 
 describe("toRead", () => {
   const listings = [
@@ -66,5 +66,22 @@ describe("mergeAnswers", () => {
   test("sorted by job id", () => {
     const { kept } = mergeAnswers(frozen, [row(4, "d", "x"), row(2, "b", "x")], [row(3, "c", "x")]);
     assert.deepEqual(kept.map(({ row: r }) => r.job_id), [2, 3, 4]);
+  });
+});
+
+describe("fixedSample", () => {
+  const ids = Array.from({ length: 50 }, (_, i) => i + 1);
+
+  test("takes the asked number, spread evenly, the same every time", () => {
+    const sample = fixedSample(ids, 20);
+    assert.equal(sample.length, 20);
+    assert.deepEqual(sample, fixedSample(ids, 20));
+    assert.equal(sample[0], 1);
+    assert.ok(sample[19] > 45);
+    assert.equal(new Set(sample).size, 20);
+  });
+
+  test("a list no longer than the sample comes back whole", () => {
+    assert.deepEqual(fixedSample([1, 2, 3], 20), [1, 2, 3]);
   });
 });

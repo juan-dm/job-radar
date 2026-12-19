@@ -13,6 +13,10 @@
  *      npm run eval -- answers --prompt v3       (the same for another prompt version, for score.py)
  *      npm run eval -- run --prompt v3 --split dev --dry-run   (what a run would read; no requests)
  *      npm run eval -- run --prompt v3 --split dev [--limit N] (read them with the model, then write the answers)
+ *      npm run eval -- run --ci --out evals/data/answers-ci.jsonl
+ *                                                (the GitHub Action's check: a fixed sample of 20 dev listings read
+ *                                                 with production's prompt; nothing goes to eval_answers, the answers
+ *                                                 go to --out for `score.py --answers ... --sample`)
  *
  * The pool is every open job in our 5 countries that the current prompt
  * and model (lib/extract/config.ts) have read on the text it has now, so
@@ -26,13 +30,13 @@
  * Needs NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SECRET_KEY in .env.local, and
  * GEMINI_API_KEY for `run`. The keys are only read here, never printed.
  */
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { loadEnvFile } from "node:process";
 import { parseArgs } from "node:util";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { chunks, readAll, throwIf } from "../lib/crawler/store";
-import { mergeAnswers, planEval, runEval, type Split } from "../lib/eval/run";
+import { CI_REQUESTS_PER_DAY, CI_SAMPLE_SIZE, mergeAnswers, planEval, runEval, type AnswerLine, type Split } from "../lib/eval/run";
 import { guessLanguage, pickExtra, pickSample, COUNTRIES, LANGUAGES, PER_COMPANY, type Language, type Picked } from "../lib/eval/sample";
 import { MODEL, PROMPT_VERSION, PROVIDER } from "../lib/extract/config";
 import { listingText } from "../lib/extract/extract";
@@ -73,6 +77,8 @@ async function main() {
       prompt: { type: "string" },
       split: { type: "string" },
       limit: { type: "string" },
+      ci: { type: "boolean" },
+      out: { type: "string" },
     },
   });
   const command = positionals[0];
@@ -83,7 +89,8 @@ async function main() {
     );
   }
 
-  loadEnvFile(".env.local");
+  // On your machine the keys are in .env.local; in the GitHub Action they are already environment variables.
+  if (existsSync(".env.local")) loadEnvFile(".env.local");
   const db = createAdminClient();
   if (command === "export") {
     await exportListings(db);
@@ -442,7 +449,14 @@ async function exportListings(db: SupabaseClient) {
  * yet with the prompt, then writes that prompt's answers file, so
  * `python3 evals/score.py --prompt <version>` can run straight away.
  */
-async function evalRun(db: SupabaseClient, values: { prompt?: string; split?: string; limit?: string; "dry-run"?: boolean }) {
+async function evalRun(
+  db: SupabaseClient,
+  values: { prompt?: string; split?: string; limit?: string; "dry-run"?: boolean; ci?: boolean; out?: string },
+) {
+  if (values.ci) {
+    await evalCi(db, values);
+    return;
+  }
   if (!values.prompt) throw new Error("run needs --prompt, e.g. --prompt v3");
   const problem = frozenProblem(values.prompt);
   if (problem) throw new Error(problem);
@@ -470,6 +484,37 @@ async function evalRun(db: SupabaseClient, values: { prompt?: string; split?: st
     );
   }
   await exportAnswers(db, options.promptVersion);
+}
+
+/**
+ * The GitHub Action's check (decisions.md, "Evals: the GitHub Action"): reads a
+ * fixed sample of the dev set with production's prompt, and writes the answers to a
+ * file instead of eval_answers, so the stored baseline answers are never replaced.
+ * Stops at CI_REQUESTS_PER_DAY requests used that day, counting every run, so the
+ * scheduled extraction keeps the rest of the free day. Fails if nothing was read.
+ */
+async function evalCi(db: SupabaseClient, values: { prompt?: string; out?: string }) {
+  if (!values.out) throw new Error("--ci needs --out, the file the answers go to");
+  const promptVersion = values.prompt ?? PROMPT_VERSION;
+  const lines: AnswerLine[] = [];
+  const summary = await runEval(db, {
+    promptVersion,
+    split: "dev",
+    sample: CI_SAMPLE_SIZE,
+    cap: CI_REQUESTS_PER_DAY,
+    onAnswer: (line) => lines.push(line),
+    log: (line) => console.log(line),
+  });
+  if (!summary) throw new Error("the CI eval checked nothing: see the line above (another run is going, or the day's requests are used up). Run it again later.");
+  mkdirSync(dirname(values.out), { recursive: true });
+  writeFileSync(values.out, lines.map((line) => JSON.stringify(line)).join("\n") + "\n", "utf8");
+  const tokens = summary.usage.inputTokens + summary.usage.outputTokens + summary.usage.thinkingTokens;
+  console.log(
+    `CI run ${summary.runId}: ${summary.jobsDone} read, ${summary.jobsFailed} failed, ${summary.jobsPostponed} postponed; ` +
+      `${summary.requests} requests, ${tokens} tokens, $${summary.costUsd.toFixed(4)}` +
+      (summary.stopReason ? `; stopped: ${summary.stopReason}` : "") +
+      `. ${lines.length} answers in ${values.out}.`,
+  );
 }
 
 /** Where `answers` writes the stored answers: one file per prompt version. Gitignored, like the listings. */

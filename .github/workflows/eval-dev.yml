@@ -1,0 +1,67 @@
+# Dev-set eval check (build plan step 5). Reads a fixed sample of 20 dev listings with
+# production's prompt and fails if level or role family fall under 80% on it.
+# A smoke test for a broken prompt or model, not the score in the README (that is the
+# full test set, run by hand). Why it is shaped this way: docs/decisions.md,
+# "Evals: the GitHub Action".
+#
+# Triggers: by hand, and a push to main that changes extraction or eval code.
+# Never pull_request or pull_request_target: a fork's code must never run with these secrets.
+name: eval-dev
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "lib/extract/**"
+      - "lib/eval/**"
+      - "scripts/eval.ts"
+      - "evals/*.py"
+      - "evals/data/labels.jsonl"
+      - ".github/workflows/eval-dev.yml"
+
+permissions:
+  contents: read
+
+# One at a time: two runs together would both count against the day's free requests.
+concurrency:
+  group: eval-dev
+  cancel-in-progress: false
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: npm ci
+      - name: Unit tests (no secrets used)
+        run: |
+          npm test
+          python3 -m unittest discover evals
+      # Secrets are on these two steps only, not on `npm ci` or the tests. The frozen listings'
+      # text goes to evals/data/ on the runner (gitignored): never printed, never uploaded.
+      - name: Export the frozen listings
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: npm run eval -- export
+      - name: Read the sample with production's prompt
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: npm run eval -- run --ci --out evals/data/answers-ci.jsonl
+      - name: Score it
+        run: >
+          python3 evals/score.py --split dev --prompt ci --answers evals/data/answers-ci.jsonl
+          --sample --min-answered 15 --min-score 0.8 --out "$RUNNER_TEMP/ci-dev.md"

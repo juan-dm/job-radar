@@ -183,11 +183,18 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Score a prompt's stored answers against the eval labels.")
     parser.add_argument("--split", choices=["dev", "dev2", "test"], default="dev")
     parser.add_argument("--prompt", default="v2", help="prompt version whose answers to score (default v2)")
+    parser.add_argument("--answers", type=Path, help="score this answers file instead of answers-<prompt>.jsonl")
+    parser.add_argument("--out", type=Path, help="write the results file here instead of evals/results/")
+    parser.add_argument("--sample", action="store_true",
+                        help="score only the labels that have an answer in the file (the CI check reads a sample)")
+    parser.add_argument("--min-score", type=float, help="exit 1 if level or role family scores below this (0 to 1)")
+    parser.add_argument("--min-answered", type=int, default=0,
+                        help="exit 1 if fewer listings than this have an answer (with --sample)")
     args = parser.parse_args()
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
-    answers_file = HERE / "data" / f"answers-{args.prompt}.jsonl"
+    answers_file = args.answers or HERE / "data" / f"answers-{args.prompt}.jsonl"
     if not answers_file.exists():
         print(f"{answers_file} is missing: run `npm run eval -- answers` first.")
         return 1
@@ -196,18 +203,30 @@ def main() -> int:
         print(f"No labels for the {args.split} set yet.")
         return 1
     answers = {answer["job_id"]: answer for answer in load_jsonl(answers_file)}
+    if args.sample:
+        labels = [label for label in labels if label["job_id"] in answers]
+    if len(labels) < args.min_answered:
+        print(f"Only {len(labels)} listings have an answer; at least {args.min_answered} are needed.")
+        return 1
     if not LISTINGS.exists():
         print(f"{LISTINGS} is missing (each listing's country): run `npm run eval -- export` first.")
         return 1
     countries = {listing["job_id"]: listing["country"] for listing in load_jsonl(LISTINGS)}
 
-    text = render(score(labels, answers, countries), args.prompt, args.split, labels)
-    RESULTS.mkdir(exist_ok=True)
-    out = RESULTS / f"{args.prompt}-{args.split}.md"
+    scored = score(labels, answers, countries)
+    text = render(scored, args.prompt, args.split, labels)
+    out = args.out or RESULTS / f"{args.prompt}-{args.split}.md"
+    out.parent.mkdir(parents=True, exist_ok=True)
     with open(out, "w", encoding="utf-8", newline="\n") as file:  # the same bytes on the Mac and the PC
         file.write(text)
     print(text.split("\n## Misses")[0].rstrip())
-    print(f"\nWrote {out.relative_to(HERE.parent)}, with every miss.")
+    print(f"\nWrote {out}, with every miss.")
+    if args.min_score is not None:
+        low = [f"{field} {scored[field]['correct']}/{scored[field]['n']}" for field in TARGET_FIELDS
+               if scored[field]["correct"] < args.min_score * scored[field]["n"]]
+        if low:
+            print(f"Below the minimum of {args.min_score:.0%}: {', '.join(low)}.")
+            return 1
     return 0
 
 

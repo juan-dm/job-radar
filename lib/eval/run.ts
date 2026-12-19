@@ -40,6 +40,10 @@ import {
  */
 export const EVAL_REQUESTS_PER_DAY = 350;
 
+/** The GitHub Action's own, lower stop: it reads a fixed sample of this many dev listings (docs/decisions.md, "Evals: the GitHub Action"). */
+export const CI_SAMPLE_SIZE = 20;
+export const CI_REQUESTS_PER_DAY = 300;
+
 export type Split = "dev" | "dev2" | "test";
 
 /** An eval listing as the model is told it, with its id and the hash of its frozen description. */
@@ -52,8 +56,60 @@ export type EvalOptions = {
   limit?: number;
   /** Stop once this many requests are used today, counting every run. */
   cap?: number;
+  /**
+   * CI mode: read a fixed sample of this many listings, whether or not they have an answer,
+   * and save nothing to eval_answers: each answer goes to `onAnswer` instead.
+   */
+  sample?: number;
+  onAnswer?: (line: AnswerLine) => void;
   log?: (line: string) => void;
 };
+
+/** One answer as `npm run eval -- answers` writes it, for evals/score.py. */
+export type AnswerLine = {
+  job_id: number;
+  prompt_version: string;
+  provider: string;
+  model: string;
+  error: string | null;
+  level: string | null;
+  role_family: string | null;
+  cities: string[];
+  languages_required: string[];
+  stack: string[];
+  grad_year_min: number | null;
+  grad_year_max: number | null;
+  visa_sponsorship: string | null;
+};
+
+/**
+ * `size` listings spread evenly over the list, the same ones every time while
+ * the listings are the same: a fixed sample, so CI scores can be compared.
+ */
+export function fixedSample<T>(listings: T[], size: number): T[] {
+  if (listings.length <= size) return listings;
+  return Array.from({ length: size }, (_, i) => listings[Math.floor((i * listings.length) / size)]);
+}
+
+/** The answer line for a listing: the fields, or empty fields with the error for a failed read. */
+export function answerLine(promptVersion: string, listing: EvalListing, result: Extraction): AnswerLine {
+  const fields = result.ok ? result.fields : NO_FIELDS;
+  return {
+    job_id: listing.jobId,
+    prompt_version: promptVersion,
+    provider: PROVIDER,
+    model: MODEL,
+    error: result.ok ? null : result.error,
+    level: fields.level,
+    role_family: fields.role_family,
+    cities: fields.cities,
+    languages_required: fields.languages_required,
+    stack: fields.stack,
+    grad_year_min: fields.grad_year_min,
+    grad_year_max: fields.grad_year_max,
+    visa_sponsorship: fields.visa_sponsorship,
+  };
+}
 
 export type EvalPlan = {
   /** Every listing in the split. */
@@ -106,7 +162,9 @@ export function mergeAnswers<T extends { job_id: number; description_hash: strin
 export async function planEval(db: SupabaseClient, options: EvalOptions): Promise<EvalPlan> {
   const listings = await loadEvalListings(db, options.split);
   const answered = await answeredHashes(db, options.promptVersion);
-  const todo = toRead(listings, answered).slice(0, options.limit ?? listings.length);
+  const todo = options.sample
+    ? fixedSample(listings, options.sample)
+    : toRead(listings, answered).slice(0, options.limit ?? listings.length);
   const usedToday = await requestsSince(db, startOfProviderDay(new Date(), DAILY_RESET_TIME_ZONE));
   return { listings, todo, usedToday, cap: options.cap ?? EVAL_REQUESTS_PER_DAY };
 }
@@ -174,10 +232,11 @@ export async function runEval(db: SupabaseClient, options: EvalOptions): Promise
     for (const listing of plan.todo) {
       try {
         const result = await extractJob(listing, { llm, limiter, prompt });
-        await saveEvalAnswer(db, runId, options.promptVersion, listing, result);
+        if (options.onAnswer) options.onAnswer(answerLine(options.promptVersion, listing, result));
+        else await saveEvalAnswer(db, runId, options.promptVersion, listing, result);
         if (result.ok) summary.jobsDone++;
         else summary.jobsFailed++;
-        log(`  ${listing.jobId} ${listing.title} → ${result.ok ? `${result.fields.level}, ${result.fields.role_family}` : `failed: ${result.error}`}`);
+        log(`  ${listing.jobId}${options.onAnswer ? "" : ` ${listing.title}`} → ${result.ok ? `${result.fields.level}, ${result.fields.role_family}` : `failed: ${result.error}`}`);
       } catch (err) {
         if (err instanceof DailyLimitReached) {
           summary.stopReason = "daily_limit";
@@ -190,7 +249,7 @@ export async function runEval(db: SupabaseClient, options: EvalOptions): Promise
         if (err instanceof TransientError) {
           // Not the listing's fault: no row, so the next run tries it again.
           summary.jobsPostponed++;
-          log(`  ${listing.jobId} ${listing.title} → postponed: ${err.message}`);
+          log(`  ${listing.jobId}${options.onAnswer ? "" : ` ${listing.title}`} → postponed: ${err.message}`);
           continue;
         }
         throw err;
