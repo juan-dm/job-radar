@@ -2,6 +2,7 @@
 // and the filtered list. It reads `searchParams` (a request-time value), so
 // pages render it inside <Suspense> and keep the header and numbers static.
 // `jobs` is the page's whole early-career set; the filters narrow it.
+import { connection } from "next/server";
 import { applyFilters, parseFilters, type PublicJob } from "../../lib/public/jobs";
 import { FilterForm } from "./FilterForm";
 import { JobCard } from "./JobCard";
@@ -18,6 +19,10 @@ export async function JobsView({
   showCompany?: boolean;
 }) {
   const filters = parseFilters(await searchParams);
+  // "Today" must be the visitor's today, not the day of the build: wait for a
+  // real request before reading the clock (Next.js refuses new Date() during
+  // prerendering otherwise).
+  await connection();
   const now = new Date();
   const shown = applyFilters(jobs, filters, now.toISOString().slice(0, 10));
   return (

@@ -12,7 +12,8 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: PageProps<"/jobs/[role]">): Promise<Metadata> {
   const role = roleBySlug((await params).role);
-  return { title: role ? `${role.label} internships and graduate roles` : "Not found" };
+  if (!role) return { title: "Not found" };
+  return { title: `${role.label} internships and graduate roles`, alternates: { canonical: `/jobs/${role.slug}` } };
 }
 
 export default async function RolePage({ params }: PageProps<"/jobs/[role]">) {

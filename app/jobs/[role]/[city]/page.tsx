@@ -31,7 +31,12 @@ async function load(roleSlug: string, citySlug: string) {
 export async function generateMetadata({ params }: PageProps<"/jobs/[role]/[city]">): Promise<Metadata> {
   const { role, city } = await params;
   const page = await load(role, city);
-  return { title: page ? `${page.role.label} internships and graduate roles in ${page.city.name}` : "Not found" };
+  if (!page) return { title: "Not found" };
+  return {
+    title: `${page.role.label} internships and graduate roles in ${page.city.name}`,
+    // Filtered lists (?level=…) point at this clean address.
+    alternates: { canonical: `/jobs/${page.role.slug}/${page.city.slug}` },
+  };
 }
 
 export default async function RoleCityPage({ params, searchParams }: PageProps<"/jobs/[role]/[city]">) {

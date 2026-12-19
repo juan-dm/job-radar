@@ -101,3 +101,9 @@ One entry per real failure: what happened, the cause, the fix, and what changed 
 - **Cause:** robots.txt and terms were treated as something to check alongside the requests, not before them. A script that fetches robots.txt but doesn't apply its rules gives false comfort (ASML). Terms were read in parallel with the counting, so the Amazon requests had already run by the time the terms came back. The Getro entry (16 Dec) had the same root cause: no hard stop before the first request to a new host.
 - **Fix:** no more requests to any of the three. ASML is recorded as blocked, Amazon as forbidden by its terms, Factorial as blocked for every bot.
 - **Prevention:** new hard rule in `CLAUDE.md`: before the first request to any new site, read its robots.txt and terms of use. Those two pages are the only requests allowed before then. If either forbids the access, make no request. Scripts must apply robots.txt rules to the exact paths they'll call, API paths included, not just fetch the file.
+
+### 2026-12-19: `new Date()` in the filtered list failed Next.js's prerender check
+- **What happened:** the server log of `/jobs/[role]/[city]` and `/companies/[slug]` showed "Next.js encountered the unstable value `new Date()` while prerendering" (from `JobsView`). Pages still answered 200, so nothing looked broken. The go-public subagent noticed it and showed it wasn't caused by the new proxy.
+- **Cause:** `JobsView` read the clock to hide passed deadlines. With Partial Prefetching, the page can be prerendered with empty filters, and a clock read there would freeze "today" at build time.
+- **Fix:** `await connection()` before `new Date()`, so the clock is only read for a real request. Log line gone after the fix; filters and counts unchanged.
+- **Prevention:** after a build, start the server, request a few pages and grep its log for `Error:` before merging.
