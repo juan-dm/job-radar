@@ -1,4 +1,5 @@
 // Homepage ("/"): what the site is, and the way in to the role pages.
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { RoleGrid } from "./_components/RoleGrid";
 import { getPublicJobs } from "../lib/public/queries";
@@ -6,6 +7,8 @@ import { getPublicJobs } from "../lib/public/queries";
 async function Roles() {
   return <RoleGrid jobs={await getPublicJobs()} />;
 }
+
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 export default function Home() {
   return (

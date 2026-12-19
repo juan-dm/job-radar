@@ -15,13 +15,16 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }: PageProps<"/companies/[slug]">): Promise<Metadata> {
   const company = await getCompany((await params).slug);
-  return { title: company ? `${company.name}: internships, graduate and junior roles` : "Not found" };
+  if (!company) return { title: "Not found" };
+  return { title: `${company.name}: internships, graduate and junior roles`, alternates: { canonical: `/companies/${company.slug}` } };
 }
 
 export default async function CompanyPage({ params, searchParams }: PageProps<"/companies/[slug]">) {
   const company = await getCompany((await params).slug);
   if (!company) notFound();
   const jobs = earlyCareer(await getPublicJobs()).filter((job) => job.company_id === company.id);
+  // Same rule as proxy.ts and the sitemap: a company page exists only while it has early-career jobs.
+  if (jobs.length === 0) notFound();
   const website = safeHttpUrl(company.website);
 
   return (

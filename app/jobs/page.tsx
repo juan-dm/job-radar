@@ -8,7 +8,7 @@ async function Roles() {
   return <RoleGrid jobs={await getPublicJobs()} />;
 }
 
-export const metadata: Metadata = { title: "Browse early-career roles" };
+export const metadata: Metadata = { title: "Browse early-career roles", alternates: { canonical: "/jobs" } };
 
 export default function JobsIndex() {
   return (
